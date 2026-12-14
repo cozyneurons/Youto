@@ -37,13 +37,15 @@ jobs:
       - name: Install backend deps
         run: pip install -r backend/requirements-dev.txt
 
-      - name: Run backend tests
+      - name: Run Alembic migrations & backend tests
         working-directory: backend
         env:
-          DATABASE_URL: sqlite:///./test.db
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/youto_test
           SECRET_KEY: test-secret-key-for-ci-only
           REDIS_URL: redis://localhost:6379
-        run: pytest tests/ -v
+        run: |
+          alembic upgrade head
+          pytest tests/ -v --cov=app --cov-report=term-missing
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -54,9 +56,11 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Type-check frontend
+      - name: Type-check & test frontend
         working-directory: frontend
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          npm test
 
   # ── Build & Push ───────────────────────────────────────────────────────────
   build:

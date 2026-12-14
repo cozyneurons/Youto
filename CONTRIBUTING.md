@@ -54,6 +54,7 @@ cd frontend
 npm run lint
 npm run format:check
 npx tsc --noEmit
+npm test
 npm run build
 ```
 

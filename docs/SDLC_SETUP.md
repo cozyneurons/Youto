@@ -48,15 +48,18 @@ This document tracks all step-by-step changes required to standardize **Youto** 
 
 ## Phase 4: Testing & Coverage
 
-- [ ] **Expand Backend Tests (`backend/tests/`)**
-  - Replace placeholder tests in `backend/tests/test_courses.py` and `backend/tests/test_progress.py` with real integration tests.
-  - Add tests for playlists extraction, lesson notes, course sharing, WebSockets, and recovery cron endpoints.
-  - Configure CI tests to run against the **PostgreSQL service container** (not only SQLite) and run `alembic upgrade head` in CI to catch migration/dialect issues early.
-  - Add `pytest-cov` reporting with a minimum coverage target (e.g., 70%+).
-- [ ] **Add Frontend Tests (`frontend/`)**
-  - Install `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, and `jsdom`.
-  - Add `"test"` script in `frontend/package.json` for unit/component tests (Zustand stores, API client, timestamp note parser, auth flow).
-  - Add Playwright smoke/E2E tests for core user journeys (login, import playlist, view lesson, generate summary).
+- [x] **Expand Backend Tests (`backend/tests/`)**
+  - Added shared `backend/tests/conftest.py` fixtures (order-independent `dependency_overrides` cleanup, real `User` DB rows for Postgres FKs, and `DATABASE_URL` env switching).
+  - Replaced placeholder tests in `backend/tests/test_courses.py` and `backend/tests/test_progress.py` with CRUD, course sharing/joining, friend progress, completion broadcast, watch-time, and notes integration tests.
+  - Added `backend/tests/test_playlists_and_cron.py` covering `/api/health`, `/api/playlists/extract`, `/api/cron/*`, and `generate_summary_task`.
+  - Configured both CI workflows (`test.yml`, `build-and-deploy.yml`) to run `alembic upgrade head` and `pytest --cov=app --cov-report=term-missing` against PostgreSQL.
+- [ ] **Expand Coverage Threshold & WebSocket Tests (Optional Follow-up)**
+  - Add WebSocket room connection tests and enforce `--cov-fail-under=70` in CI once coverage reaches baseline.
+- [x] **Add Frontend Unit/Component Tests (`frontend/`)**
+  - Installed `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, and `jsdom`, configured `frontend/vitest.config.ts`, and added `"test"` / `"test:watch"` scripts.
+  - Added `frontend/src/__tests__/` specs for `validators`, `formatters`, `timestampParser`, and `useAuthStore`, and wired `npm test` into CI.
+- [ ] **Add Playwright E2E Tests (Optional Follow-up)**
+  - Add Playwright smoke/E2E tests for live browser journeys (login, import playlist, view lesson, generate summary).
 
 ---
 

@@ -470,24 +470,20 @@ Backend Route: playlists.py
 Services:
 1. youtube_service.extract_playlist_info(url)
    → Get video list in playlist order
-   → For each video: title, duration, thumbnail, video_url
+   → For each video: video_id, title, duration, order_index, thumbnail_url, video_url
 
-2. For each video (async via FastAPI BackgroundTasks):
-   extract_video_task(video_id, lesson_id)
-   → Fetch captions via youtube-transcript-api / yt-dlp (cookies optional)
-   → Fallback to YouTube metadata / title if captions are unavailable
-   → On-demand summary via llm_service.generate_summary() (Gemini fallback chain)
+2. llm_service.generate_course_phases(playlist_title, video_titles)
+   → Group lessons into logical course phases via Groq (with math fallback)
 
-3. database.create_course() + create_lessons()
-   → Lessons stored with order_index matching playlist position
-   → Store in PostgreSQL
+3. Persist Course + Lesson rows in PostgreSQL (db.commit())
+   → Lessons stored with order_index matching playlist position (`summary` is initially null)
 
-4. redis_service.cache_curriculum()
-   → Cache for 24 hours
+4. Queue extract_video_task(video_id, lesson_id) via FastAPI BackgroundTasks
+   and cache course_id via redis_service.cache_curriculum()
 
-Response:
+Response (returned immediately, before BackgroundTasks executes):
 {
-  "course_id": 123,
+  "id": 123,
   "title": "Python Fundamentals",
   "lessons": [
     {
@@ -495,15 +491,19 @@ Response:
       "title": "Variables & Types",
       "order_index": 0,
       "duration": 1200,
-      "thumbnail_url": "...",
-      "summary": "This video covers..."
+      "summary": null
     },
     ...
   ]
 }
 
+Later (async & on-demand):
+- BackgroundTasks runs extract_video_task(video_id, lesson_id) to fetch captions / metadata
+- Client calls POST /api/lessons/{lesson_id}/generate-summary → llm_service.generate_summary()
+  generates and persists the AI summary (transcript, or metadata/title fallback)
+
 Frontend:
-Receives course_id → Redirect to /course/123
+Receives course id → Redirect to /course/123 (fetches/generates lesson summaries later)
 ```
 
 ---
