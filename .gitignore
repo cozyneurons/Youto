@@ -54,9 +54,10 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# === Logs ===
+# === Logs & Backups ===
 *.log
 logs/
+backups/
 
 # === Secrets ===
 *.pem

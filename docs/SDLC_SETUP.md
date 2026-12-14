@@ -83,10 +83,13 @@ This document tracks all step-by-step changes required to standardize **Youto** 
 
 ## Phase 6: Developer Experience (DX)
 
-- [ ] **Add a root `Makefile`** with standard commands:
-  - `make up` / `make down` — start/stop local Docker Compose stack
-  - `make lint` — run backend (`ruff`) + frontend (`oxlint` + `tsc`)
-  - `make test` — run backend (`pytest`) + frontend (`vitest`)
-  - `make migrate` — run `alembic upgrade head`
-- [ ] **Observability & Operations**
-  - Add structured JSON logging option for production, uptime alerting + active cron scheduler on `/api/health` and `/api/cron/*`, and scheduled PostgreSQL backup script/cron on EC2 (see [`docs/SUGGESTIONS.md`](./SUGGESTIONS.md)).
+- [x] **Add a root `Makefile`** with standard commands:
+  - `make up` / `make down` / `make logs` — manage local Docker Compose stack
+  - `make lint` / `make format` / `make format-check` — run backend (`ruff`) + frontend (`oxlint`, `prettier`, `tsc`)
+  - `make test` / `make build` — run `pytest` + `vitest` and build production bundle
+  - `make migrate` / `make hooks` — apply `alembic upgrade head` and install `pre-commit`
+- [x] **Add structured JSON logging & PostgreSQL backup script**
+  - Added optional `LOG_FORMAT=json` and `LOG_LEVEL` support in `backend/app/utils/logger.py`.
+  - Added `scripts/backup_postgres.sh` for compressed, retention-pruned `pg_dump` backups on EC2.
+- [ ] **Production Scheduling & Monitoring** *(Server / External Service Setup)*
+  - Schedule `scripts/backup_postgres.sh` in EC2 `crontab`, enable uptime alerting on `/api/health`, and schedule `/api/cron/check-overdue` & `/api/cron/retry-extractions` (see [`docs/SUGGESTIONS.md`](./SUGGESTIONS.md)).

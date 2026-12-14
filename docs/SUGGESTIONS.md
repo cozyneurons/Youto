@@ -17,8 +17,8 @@ This document captures prioritized improvements identified during the SDLC audit
      - Require status checks to pass (`backend-checks`, `frontend-checks`).
      - Disallow direct force pushes.
 
-3. **Automate PostgreSQL backups on EC2**
-   - Add a daily `pg_dump` cron job on the EC2 host with retention rotation (and optional upload to S3) so course, lesson, and user note data is safely backed up.
+3. **Schedule the PostgreSQL backup script on EC2**
+   - [`scripts/backup_postgres.sh`](../scripts/backup_postgres.sh) is ready in the repo (compressed `pg_dump` with 7-day retention); schedule it in EC2 `crontab` (e.g., daily at `02:00 UTC`) and optionally sync backups off-host to S3.
 
 4. **Optional: Enable YouTube cookie-based caption extraction**
    - AWS datacenter IPs are blocked from unauthenticated YouTube caption scraping; the app currently falls back to YouTube Data API v3 descriptions and lesson titles for AI summaries.
@@ -55,8 +55,8 @@ This document captures prioritized improvements identified during the SDLC audit
 
 ## Low Priority — Governance, Release & DX
 
-11. **Add a root `Makefile` (Phase 6)**
-    - Provide single-command entrypoints (`make up`, `make down`, `make lint`, `make test`, `make migrate`) for consistent local workflows.
+11. **~~Add a root `Makefile` (Phase 6)~~ (Completed)**
+    - Added [`Makefile`](../Makefile) (`up`, `down`, `logs`, `lint`, `format`, `format-check`, `test`, `build`, `migrate`, `hooks`).
 
 12. **Prune stale git branches**
     - Already merged into `main` (safe to delete): `backup`, `feature/course-sharing` (and their `origin/*` remotes).

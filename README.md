@@ -107,6 +107,18 @@ This starts:
 | Backend API | http://localhost:8000 |
 | API Docs | http://localhost:8000/docs |
 
+### 4. Common Developer Commands (`Makefile`)
+
+```bash
+make up            # Start Docker Compose stack
+make down          # Stop Docker Compose stack
+make lint          # Run backend (ruff) + frontend (oxlint, tsc)
+make format-check  # Verify code formatting
+make test          # Run backend (pytest) + frontend (vitest)
+make migrate       # Apply Alembic database migrations
+make hooks         # Install local pre-commit hooks
+```
+
 ## Development without Docker
 
 ### Backend
