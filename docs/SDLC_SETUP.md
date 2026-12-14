@@ -65,19 +65,15 @@ This document tracks all step-by-step changes required to standardize **Youto** 
 
 ## Phase 5: CI/CD Consolidation & GitHub Governance
 
-- [ ] **Deduplicate GitHub Actions workflows (`.github/workflows/`)**
-  - Currently both `test.yml` and `build-and-deploy.yml` run tests on `main`. Use a reusable workflow (`workflow_call`) or run `test.yml` on PRs and call it from `build-and-deploy.yml`.
-  - Add missing CI checks:
-    - `npm run lint` (`oxlint`) and `npm run build` (`vite build`) in frontend CI
-    - `ruff check` & `ruff format --check` in backend CI
-    - `alembic upgrade head` against the CI Postgres container
-    - `pip-audit` / `npm audit` for dependency CVEs
-  - Pin third-party GitHub Actions to version tags or commit SHAs (replace `aquasecurity/trivy-action@master` with a pinned release tag), and decide on `exit-code: '1'` for CRITICAL CVEs.
-- [ ] **Add Dependabot (`.github/dependabot.yml`)**
-  - Enable weekly automated PRs for `pip` (`backend/`), `npm` (`frontend/`), `docker`, and `github-actions`.
-- [ ] **Configure GitHub Branch Protection on `main`**
+- [x] **Deduplicate GitHub Actions workflows (`.github/workflows/`)**
+  - Converted `.github/workflows/test.yml` into a reusable workflow (`workflow_call` + `pull_request` + `push` on non-`main` branches) so `build-and-deploy.yml` calls `uses: ./.github/workflows/test.yml` instead of duplicating test steps.
+  - Added `ruff check app tests`, `ruff format --check tests`, `npm run lint`, `npm run format:check`, `npm run build`, and advisory `pip-audit` / `npm audit` steps to CI.
+  - Pinned `aquasecurity/trivy-action@v0.36.0` (replacing `@master`) in `.github/workflows/build-and-deploy.yml`.
+- [x] **Add Dependabot (`.github/dependabot.yml`)**
+  - Enabled weekly automated PRs for `pip` (`/backend`), `npm` (`/frontend`), `docker` (`/backend`, `/frontend`), and `github-actions` (`/`).
+- [ ] **Configure GitHub Branch Protection on `main`** *(GitHub repo settings UI)*
   - Require pull requests before merging.
-  - Require status checks (`backend-tests`, `frontend-checks`) to pass.
+  - Require status checks (`backend-checks`, `frontend-checks`) to pass.
   - Block direct force pushes to `main`.
 - [ ] **Environment & Release Strategy**
   - Use `feat/<name>`, `fix/<name>`, `chore/<name>`, `docs/<name>` branches + Conventional Commits.
@@ -93,4 +89,4 @@ This document tracks all step-by-step changes required to standardize **Youto** 
   - `make test` — run backend (`pytest`) + frontend (`vitest`)
   - `make migrate` — run `alembic upgrade head`
 - [ ] **Observability & Operations**
-  - Add structured JSON logging option for production, uptime alerting (e.g., UptimeRobot on `/api/health` + cron endpoints), and scheduled PostgreSQL backup script/cron on EC2.
+  - Add structured JSON logging option for production, uptime alerting + active cron scheduler on `/api/health` and `/api/cron/*`, and scheduled PostgreSQL backup script/cron on EC2 (see [`docs/SUGGESTIONS.md`](./SUGGESTIONS.md)).

@@ -151,5 +151,6 @@ npm run dev
 - **Architecture**: [Frontend](./docs/architecture/Yt-Cr-Frontend.md), [Backend](./docs/architecture/Yt-Cr-Backend.md), [System](./docs/architecture/Yt-Cr-System.md), and [v2 Plan](./docs/architecture/Yt-Cr-v2.md)
 - **Deployment**: [Production Guide](./docs/deployment/PRODUCTION_GUIDE.md)
 - **SDLC Roadmap & Checklist**: [SDLC Setup](./docs/SDLC_SETUP.md)
+- **Engineering Suggestions**: [Suggestions](./docs/SUGGESTIONS.md)
 - **Contributing & Security**: [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md)
 - **Changelog / Progress**: [Progress](./docs/Progress.md)

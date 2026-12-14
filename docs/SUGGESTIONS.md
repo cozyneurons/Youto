@@ -1,0 +1,69 @@
+# Engineering & SDLC Suggestions
+
+This document captures prioritized improvements identified during the SDLC audit and setup of **Youto**. None of these block current functionality, and each can be picked up incrementally.
+
+---
+
+## High Priority — Production Reliability & Security
+
+1. **Schedule a production caller for cron recovery endpoints**
+   - `POST /api/cron/retry-extractions?token=<SECRET_KEY>` and `POST /api/cron/check-overdue?token=<SECRET_KEY>` are implemented in [`backend/app/main.py`](../backend/app/main.py), but no active cron job or external scheduler is configured in the repository/deployment yet.
+   - Until scheduled (via EC2 `crontab` or an external service like `cron-job.org`, see `devops.md`), failed/interrupted `BackgroundTasks` extractions are not retried automatically across container restarts.
+   - **Security hardening**: Prefer passing the cron secret via an HTTP header (e.g., `X-Cron-Secret`) instead of a `?token=` query parameter so secrets never appear in Nginx or proxy access logs.
+
+2. **Enable GitHub Branch Protection on `main`**
+   - In **GitHub → Settings → Branches**, add a branch protection rule for `main`:
+     - Require a pull request before merging.
+     - Require status checks to pass (`backend-checks`, `frontend-checks`).
+     - Disallow direct force pushes.
+
+3. **Automate PostgreSQL backups on EC2**
+   - Add a daily `pg_dump` cron job on the EC2 host with retention rotation (and optional upload to S3) so course, lesson, and user note data is safely backed up.
+
+4. **Optional: Enable YouTube cookie-based caption extraction**
+   - AWS datacenter IPs are blocked from unauthenticated YouTube caption scraping; the app currently falls back to YouTube Data API v3 descriptions and lesson titles for AI summaries.
+   - If full transcripts are desired, export a burner-account Netscape `cookies.txt`, mount it into `youto-backend`, and set `YOUTUBE_COOKIES_PATH`.
+
+---
+
+## Medium Priority — Code Quality, Tooling & Testing
+
+5. **Replace `passlib` with `bcrypt` directly (or `pwdlib`)**
+   - `passlib==1.7.4` is unmaintained, emits Python 3.12+ `crypt` deprecation warnings, and fails with `ValueError: password cannot be longer than 72 bytes` if `bcrypt >= 4.1` is installed locally instead of the pinned `bcrypt==4.0.1`.
+   - Migrating `hash_password` / `verify_password` in `backend/app/services/auth_service.py` to use `bcrypt` directly removes that version constraint.
+
+6. **Enforce `ruff format --check` across all of `backend/app/`**
+   - CI currently enforces `ruff check app tests` and `ruff format --check tests`.
+   - Run `cd backend && ruff format app` in one dedicated formatting PR, then expand the CI check to `ruff format --check app tests`.
+
+7. **Tighten CI security & coverage gates after triaging baselines**
+   - **Trivy**: Switch `exit-code: '0'` to `'1'` in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) once base-image CRITICAL/HIGH CVEs are resolved.
+   - **Dependency audits**: Remove `continue-on-error: true` on `pip-audit` and `npm audit` in [`.github/workflows/test.yml`](../.github/workflows/test.yml) after resolving existing advisories (`npm audit fix` in `frontend/`).
+   - **Coverage gate**: Add `--cov-fail-under=70` to `pytest` in CI once test coverage reaches baseline.
+
+8. **Expand test coverage (Backend WebSockets + Frontend E2E)**
+   - Add WebSocket room tests (`backend/app/routes/ws.py`), unit tests for `llm_service.py`'s Gemini model fallback chain, and Playwright E2E smoke tests covering login, playlist import, and summary generation.
+
+9. **Resolve existing frontend `oxlint` warnings**
+   - `npm run lint` currently passes with `0` errors and `12` warnings (`react-hooks/exhaustive-deps`, `no-unused-vars`, `no-useless-escape`). Clean those up and add `--deny-warnings` in CI.
+
+10. **Modernize FastAPI & Pydantic v2 patterns**
+    - Replace deprecated `@app.on_event("startup")` in [`backend/app/main.py`](../backend/app/main.py) with an async `lifespan` context manager.
+    - Replace Pydantic v1 `class Config` in `backend/app/config.py` with `SettingsConfigDict`.
+
+---
+
+## Low Priority — Governance, Release & DX
+
+11. **Add a root `Makefile` (Phase 6)**
+    - Provide single-command entrypoints (`make up`, `make down`, `make lint`, `make test`, `make migrate`) for consistent local workflows.
+
+12. **Prune stale git branches**
+    - Already merged into `main` (safe to delete): `backup`, `feature/course-sharing` (and their `origin/*` remotes).
+    - Unmerged (review before deleting): `chore/remove-click-effect`, `origin/feature/doco`, `origin/copilot/fix-backend-tests-job`.
+
+13. **Add `LICENSE`, `CHANGELOG.md`, and semantic version tags**
+    - Add a root `LICENSE` file (e.g., MIT) if keeping the repository public, and tag releases (`v1.0.0`, `v1.1.0`) with a `CHANGELOG.md`.
+
+14. **Clean up remaining legacy sections in [`PRODUCTION_GUIDE.md`](./deployment/PRODUCTION_GUIDE.md)**
+    - Sections 4–14 still contain July 2026 Oracle Cloud VM and Celery examples below the updated overview; replace them with the current AWS EC2 + Nginx + Vercel instructions when revising the ops runbook.
