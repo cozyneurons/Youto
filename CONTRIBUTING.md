@@ -49,8 +49,11 @@ pytest tests/ -v
 ```
 
 ### Frontend
+
+Run from the repository root (if continuing in the same shell after the Backend checks above, run `cd ..` first):
+
 ```bash
-cd ../frontend
+cd frontend
 npm run lint
 npm run format:check
 npx tsc --noEmit
