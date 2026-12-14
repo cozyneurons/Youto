@@ -20,7 +20,7 @@
     "@tiptap/extension-highlight": "^3.28.0",
     "@tiptap/extension-underline": "^3.28.0",
     "@tiptap/pm": "^3.28.0",
-    "@tiptap/react": "^3.28.0",
+    "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.28.0",
     "@types/dompurify": "^3.0.5",
     "@vercel/analytics": "^2.0.1",
