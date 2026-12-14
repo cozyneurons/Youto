@@ -1,26 +1,31 @@
-import { useState, useEffect } from 'react';
-import Navbar from '../components/common/Navbar';
-import LeetcodeHeatmap from '../components/profile/LeetcodeHeatmap';
-import Loading from '../components/common/Loading';
-import { useAuthStore } from '../store/authStore';
-import api from '../services/api';
+import { useState, useEffect } from "react";
+import Navbar from "../components/common/Navbar";
+import LeetcodeHeatmap from "../components/profile/LeetcodeHeatmap";
+import Loading from "../components/common/Loading";
+import { useAuthStore } from "../store/authStore";
+import api from "../services/api";
 
 export default function ProfilePage() {
   const { user, setUser } = useAuthStore();
-  const [name, setName] = useState(user?.name || '');
+  const [name, setName] = useState(user?.name || "");
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
-  const [activity, setActivity] = useState<{ heatmap: Record<string, number>, current_streak: number, longest_streak: number } | null>(null);
+  const [activity, setActivity] = useState<{
+    heatmap: Record<string, number>;
+    current_streak: number;
+    longest_streak: number;
+  } | null>(null);
   const [activityError, setActivityError] = useState(false);
   const [activityLoading, setActivityLoading] = useState(true);
 
   const fetchActivity = () => {
     setActivityLoading(true);
     setActivityError(false);
-    api.get('/api/users/activity')
-      .then(res => setActivity(res.data))
-      .catch(err => {
+    api
+      .get("/api/users/activity")
+      .then((res) => setActivity(res.data))
+      .catch((err) => {
         console.error(err);
         setActivityError(true);
       })
@@ -33,14 +38,14 @@ export default function ProfilePage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     try {
-      const { data } = await api.put('/api/users/profile', { name });
+      const { data } = await api.put("/api/users/profile", { name });
       setUser(data);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch {
-      setError('Failed to update profile');
+      setError("Failed to update profile");
     }
   };
 
@@ -54,25 +59,29 @@ export default function ProfilePage() {
           {error && <div className="error-banner">{error}</div>}
           {saved && <div className="success-banner">Profile updated!</div>}
 
-          <label className="field-label" htmlFor="profile-email">Email</label>
+          <label className="field-label" htmlFor="profile-email">
+            Email
+          </label>
           <input
             id="profile-email"
             type="email"
             className="field-input"
-            value={user?.email || ''}
+            value={user?.email || ""}
             disabled
           />
 
-          <label className="field-label" htmlFor="profile-name">Name</label>
+          <label className="field-label" htmlFor="profile-name">
+            Name
+          </label>
           <input
             id="profile-name"
             type="text"
             className="field-input"
             value={name}
-            onChange={e => setName(e.target.value)}
+            onChange={(e) => setName(e.target.value)}
           />
 
-          <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+          <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
             <button id="profile-save" type="submit" className="btn btn-primary">
               Save changes
             </button>
@@ -81,7 +90,7 @@ export default function ProfilePage() {
               className="btn btn-ghost"
               onClick={() => {
                 useAuthStore.getState().logout();
-                window.location.href = '/login';
+                window.location.href = "/login";
               }}
             >
               Sign out
@@ -90,18 +99,33 @@ export default function ProfilePage() {
         </form>
 
         {activityLoading && (
-          <div className="profile-activity" style={{ marginTop: '48px' }}>
-            <h2 className="page-title" style={{ fontSize: '1.25rem', marginBottom: '16px' }}>Activity</h2>
+          <div className="profile-activity" style={{ marginTop: "48px" }}>
+            <h2 className="page-title" style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+              Activity
+            </h2>
             <Loading text="Loading activity..." />
           </div>
         )}
 
         {!activityLoading && activityError && (
-          <div className="profile-activity" style={{ marginTop: '48px' }}>
-            <h2 className="page-title" style={{ fontSize: '1.25rem', marginBottom: '16px' }}>Activity</h2>
-            <div className="error-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="profile-activity" style={{ marginTop: "48px" }}>
+            <h2 className="page-title" style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+              Activity
+            </h2>
+            <div
+              className="error-banner"
+              style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
+            >
               <span>Failed to load activity data.</span>
-              <button onClick={fetchActivity} className="btn btn-sm" style={{ background: 'transparent', border: '1px solid currentColor', color: 'inherit' }}>
+              <button
+                onClick={fetchActivity}
+                className="btn btn-sm"
+                style={{
+                  background: "transparent",
+                  border: "1px solid currentColor",
+                  color: "inherit",
+                }}
+              >
                 Retry
               </button>
             </div>
@@ -109,13 +133,12 @@ export default function ProfilePage() {
         )}
 
         {!activityLoading && activity && !activityError && (
-          <div className="profile-activity" style={{ marginTop: '48px' }}>
-            <h2 className="page-title" style={{ fontSize: '1.25rem', marginBottom: '16px' }}>Activity</h2>
+          <div className="profile-activity" style={{ marginTop: "48px" }}>
+            <h2 className="page-title" style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+              Activity
+            </h2>
 
-            <LeetcodeHeatmap
-              data={activity.heatmap}
-              longestStreak={activity.longest_streak}
-            />
+            <LeetcodeHeatmap data={activity.heatmap} longestStreak={activity.longest_streak} />
           </div>
         )}
       </main>

@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict
-from typing import List, Optional
+from typing import Optional
+
 
 class CourseShareResponse(BaseModel):
     id: int
@@ -9,6 +10,7 @@ class CourseShareResponse(BaseModel):
     friend_id: Optional[int]
 
     model_config = ConfigDict(from_attributes=True)
+
 
 class FriendProgress(BaseModel):
     user_id: int

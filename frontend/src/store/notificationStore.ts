@@ -1,6 +1,6 @@
-import { create } from 'zustand';
-import type { Notification } from '../types';
-import api from '../services/api';
+import { create } from "zustand";
+import type { Notification } from "../types";
+import api from "../services/api";
 
 interface NotificationState {
   notifications: Notification[];
@@ -17,15 +17,15 @@ export const useNotificationStore = create<NotificationState>((set) => ({
     set({ isLoading: true });
     try {
       // Fetch only unread notifications by default
-      const { data } = await api.get<Notification[]>('/api/notifications/?unread=true');
+      const { data } = await api.get<Notification[]>("/api/notifications/?unread=true");
       if (Array.isArray(data)) {
         set({ notifications: data });
       } else {
-        console.error('Expected array for notifications but got:', data);
+        console.error("Expected array for notifications but got:", data);
         set({ notifications: [] });
       }
     } catch (error) {
-      console.error('Failed to fetch notifications', error);
+      console.error("Failed to fetch notifications", error);
     } finally {
       set({ isLoading: false });
     }
@@ -38,7 +38,7 @@ export const useNotificationStore = create<NotificationState>((set) => ({
         notifications: state.notifications.filter((n) => n.id !== id),
       }));
     } catch (error) {
-      console.error('Failed to mark notification as read', error);
+      console.error("Failed to mark notification as read", error);
     }
   },
 }));

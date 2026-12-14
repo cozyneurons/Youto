@@ -1,24 +1,24 @@
-import { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuthStore } from '../../store/authStore';
+import { useState } from "react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useAuthStore } from "../../store/authStore";
 
 export default function LoginForm() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
   const { login, isLoading } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
-  const from = location.state?.from || '/dashboard';
+  const from = location.state?.from || "/dashboard";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     try {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed. Check your credentials.');
+      setError(err.response?.data?.detail || "Login failed. Check your credentials.");
     }
   };
 
@@ -29,36 +29,48 @@ export default function LoginForm() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <label className="field-label" htmlFor="login-email">Email</label>
+      <label className="field-label" htmlFor="login-email">
+        Email
+      </label>
       <input
         id="login-email"
         type="email"
         className="field-input"
         value={email}
-        onChange={e => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.target.value)}
         placeholder="you@example.com"
         required
         autoComplete="email"
       />
 
-      <label className="field-label" htmlFor="login-password">Password</label>
+      <label className="field-label" htmlFor="login-password">
+        Password
+      </label>
       <input
         id="login-password"
         type="password"
         className="field-input"
         value={password}
-        onChange={e => setPassword(e.target.value)}
+        onChange={(e) => setPassword(e.target.value)}
         placeholder="••••••••"
         required
         autoComplete="current-password"
       />
 
-      <button id="login-submit" type="submit" className="btn btn-primary w-full" disabled={isLoading}>
-        {isLoading ? 'Signing in…' : 'Sign in'}
+      <button
+        id="login-submit"
+        type="submit"
+        className="btn btn-primary w-full"
+        disabled={isLoading}
+      >
+        {isLoading ? "Signing in…" : "Sign in"}
       </button>
 
       <p className="auth-footer">
-        Don't have an account? <Link to="/signup" state={location.state}>Sign up</Link>
+        Don't have an account?{" "}
+        <Link to="/signup" state={location.state}>
+          Sign up
+        </Link>
       </p>
     </form>
   );

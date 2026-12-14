@@ -1,0 +1,46 @@
+repos:
+  # General file & hygiene checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+      - id: detect-private-key
+
+  # Secret scanning (prevents accidental credential commits)
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+
+  # Backend Python linting & formatting (matches backend/requirements-dev.txt)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: ["--fix", "--config", "backend/pyproject.toml"]
+        files: ^backend/
+      - id: ruff-format
+        args: ["--config", "backend/pyproject.toml"]
+        files: ^backend/
+
+  # Frontend lint & format checks using local node_modules
+  - repo: local
+    hooks:
+      - id: frontend-oxlint
+        name: frontend oxlint
+        entry: npm --prefix frontend run lint
+        language: system
+        pass_filenames: false
+        files: ^frontend/src/.*\.(ts|tsx)$
+      - id: frontend-prettier
+        name: frontend prettier
+        entry: npx --prefix frontend prettier --check
+        language: system
+        types_or: [ts, tsx, css, json]
+        files: ^frontend/src/

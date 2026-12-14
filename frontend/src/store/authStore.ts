@@ -1,7 +1,7 @@
-import { create } from 'zustand';
-import type { User } from '../types';
-import { authService } from '../services/authService';
-import { ls } from '../utils/localStorage';
+import { create } from "zustand";
+import type { User } from "../types";
+import { authService } from "../services/authService";
+import { ls } from "../utils/localStorage";
 
 interface AuthState {
   user: User | null;
@@ -57,7 +57,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         error: null,
       });
     } catch (err: any) {
-      set({ error: err.response?.data?.detail || 'Signup failed' });
+      set({ error: err.response?.data?.detail || "Signup failed" });
       throw err;
     } finally {
       set({ isLoading: false });
@@ -79,7 +79,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         error: null,
       });
     } catch (err: any) {
-      set({ error: err.response?.data?.detail || 'Google Login failed' });
+      set({ error: err.response?.data?.detail || "Google Login failed" });
       throw err;
     } finally {
       set({ isLoading: false });

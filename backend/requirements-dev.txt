@@ -1,0 +1,11 @@
+-r requirements.txt
+
+# Testing & Coverage
+pytest==8.2.2
+pytest-asyncio==0.23.7
+pytest-cov==5.0.0
+
+# Linting, Formatting & Type Checking
+ruff==0.6.9
+mypy==1.11.2
+pip-audit==2.7.3

@@ -1,17 +1,17 @@
-import parse from 'html-react-parser';
-import type { DOMNode, Text } from 'html-react-parser';
-import DOMPurify from 'dompurify';
-import React from 'react';
-import { seekVideo, timeToSeconds } from './videoControl';
+import parse from "html-react-parser";
+import type { DOMNode, Text } from "html-react-parser";
+import DOMPurify from "dompurify";
+import React from "react";
+import { seekVideo, timeToSeconds } from "./videoControl";
 
 function isTextNode(node: DOMNode): node is Text {
-  return node.type === 'text';
+  return node.type === "text";
 }
 
 function processTextNode(text: string) {
   const regex = /(\b\d{1,2}:\d{2}(?::\d{2})?\b)/g;
   const parts = text.split(regex);
-  
+
   if (parts.length === 1) return text; // No timestamp found
 
   return parts.map((part, i) => {
@@ -47,6 +47,6 @@ export function renderRichTextWithTimestamps(htmlContent: string | null | undefi
         }
       }
       return undefined; // return undefined to let html-react-parser render the node normally
-    }
+    },
   });
 }

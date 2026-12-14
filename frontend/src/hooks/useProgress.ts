@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
-import { useProgressStore } from '../store/progressStore';
-import { useAuthStore } from '../store/authStore';
+import { useEffect } from "react";
+import { useProgressStore } from "../store/progressStore";
+import { useAuthStore } from "../store/authStore";
 
 export function useProgress(courseId: number) {
-  const user = useAuthStore(s => s.user);
+  const user = useAuthStore((s) => s.user);
   const { courseProgress, completedLessons, isLoading, fetchProgress, markComplete } =
     useProgressStore();
 

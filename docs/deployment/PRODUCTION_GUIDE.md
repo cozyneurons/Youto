@@ -1,7 +1,8 @@
 # 🚀 Youto — Production Deployment Guide
 
-> **Last updated:** July 2026  
-> This guide covers everything needed to deploy Youto to production from scratch — API keys, infrastructure, DNS, CI/CD, and post-deployment checks.
+> **Last updated:** December 2026
+> **Active Production Stack:** Frontend on **Vercel / Netlify** (`https://youto.app`) · Backend (`FastAPI` + `BackgroundTasks` + PostgreSQL 16 + Redis 7) on **AWS EC2 (`ap-southeast-2`)** behind Nginx + Certbot (`https://api.youto.app`) · CI/CD via GitHub Actions (`ghcr.io/cozyneurons/youto`) + Trivy + SSH deploy.
+> **Note:** Sections below marked "Oracle Cloud VM" or "Celery" reflect the initial July 2026 bootstrap guide. For current CI/CD & SDLC status, see [`docker-compose.prod.yml`](../../docker-compose.prod.yml), [`.github/workflows/build-and-deploy.yml`](../../.github/workflows/build-and-deploy.yml), [`docs/Progress.md`](../Progress.md), and [`docs/SDLC_SETUP.md`](../SDLC_SETUP.md).
 
 ---
 
@@ -24,38 +25,37 @@
 
 ---
 
-## 1. Architecture Overview
+## 1. Architecture Overview (Current)
 
 ```
                          Internet
                              │
             ┌────────────────┴────────────────┐
             │                                 │
-       yourdomain.com                 api.yourdomain.com
+        youto.app                       api.youto.app
             │                                 │
-         Netlify                       Oracle Cloud VM
-     (React static build)              (Ubuntu 22.04)
-                                             │
-                                    ┌────────┴────────┐
-                                    │     Nginx        │
-                                    │  (Port 80/443)   │
-                                    └────────┬─────────┘
-                                             │
-                              ┌──────────────┼──────────────┐
-                              │              │              │
-                          FastAPI       Celery Worker  Celery Beat
-                         (Port 8000)    (2 workers)   (Scheduler)
-                              │              │
-                    ┌─────────┴──────────────┘
-                    │              │
-                PostgreSQL       Redis
-                 (Internal)    (Internal)
+     Vercel / Netlify               AWS EC2 (ap-southeast-2)
+   (React 19 static build)             (Ubuntu / Docker)
+                                              │
+                                     ┌────────┴────────┐
+                                     │     Nginx        │
+                                     │  (Port 80/443)   │
+                                     └────────┬─────────┘
+                                              │
+                                          FastAPI
+                                   (Port 8000 + BackgroundTasks
+                                    + /api/cron/* recovery)
+                                              │
+                                    ┌─────────┴──────────┐
+                                    │                    │
+                                PostgreSQL 16         Redis 7
+                                 (Internal)          (Internal)
 ```
 
 **Why this split?**
-- Netlify serves the React build as static files — free, fast, CDN-backed.
-- Oracle Cloud Always-Free VM handles all dynamic workloads: API, DB, caching, task queue.
-- PostgreSQL and Redis are **never exposed publicly** — internal Docker network only.
+- Vercel / Netlify serves the React build as static files — fast, CDN-backed.
+- AWS EC2 runs FastAPI, PostgreSQL 16, and Redis 7 in Docker (`docker-compose.prod.yml`), with async tasks handled by FastAPI `BackgroundTasks` and external cron recovery endpoints (`/api/cron/check-overdue`, `/api/cron/retry-extractions`).
+- PostgreSQL and Redis are **never exposed publicly** — internal Docker network (`youto-net`) only.
 
 ---
 
@@ -647,10 +647,10 @@ cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d yo
 
 | Resource | URL / Command |
 |---|---|
-| Frontend (prod) | `https://yourdomain.com` |
-| Backend API (prod) | `https://api.yourdomain.com` |
-| API Docs (Swagger) | `https://api.yourdomain.com/docs` |
-| Health Check | `https://api.yourdomain.com/api/health` |
+| Frontend (prod) | `https://youto.app` |
+| Backend API (prod) | `https://api.youto.app` |
+| API Docs (Swagger) | `https://api.youto.app/docs` |
+| Health Check | `https://api.yourdomain.com/api/health` (`https://api.youto.app/api/health`) |
 | Frontend (local) | `http://localhost:5173` |
 | Backend (local) | `http://localhost:8000` |
 | View all logs | `docker compose logs -f` |
@@ -659,4 +659,4 @@ cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d yo
 
 ---
 
-*Stack: FastAPI · PostgreSQL · Redis · Celery · React · Vite · Docker · Nginx · Certbot*
+*Stack: FastAPI · PostgreSQL 16 · Redis 7 · BackgroundTasks & Cron Recovery · React 19 · Vite · Docker · Nginx · Certbot*

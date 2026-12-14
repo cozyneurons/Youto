@@ -1,4 +1,4 @@
-import api from './api';
+import api from "./api";
 
 export interface Recommendation {
   playlist_url: string;
@@ -21,7 +21,7 @@ export interface Recommendation {
 
 export const recommendationService = {
   getRecommendation: async (topic: string, level: string): Promise<Recommendation> => {
-    const { data } = await api.get<Recommendation>('/api/recommendations/', {
+    const { data } = await api.get<Recommendation>("/api/recommendations/", {
       params: { topic, level },
     });
     return data;

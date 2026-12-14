@@ -2,9 +2,10 @@
 YouTube Data API v3 playlist search.
 Returns the top playlists for a given topic and level.
 """
+
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import httpx
 
@@ -52,14 +53,19 @@ def search_playlists(topic: str, level: str, max_results: int = 5) -> List[Dict[
         snippet = item.get("snippet", {})
         if not playlist_id:
             continue
-        results.append({
-            "playlist_id": playlist_id,
-            "title": snippet.get("title", ""),
-            "description": snippet.get("description", "")[:300],
-            "channel": snippet.get("channelTitle", ""),
-            "thumbnail": (snippet.get("thumbnails", {}).get("high") or
-                          snippet.get("thumbnails", {}).get("default") or {}).get("url", ""),
-            "playlist_url": f"https://www.youtube.com/playlist?list={playlist_id}",
-        })
+        results.append(
+            {
+                "playlist_id": playlist_id,
+                "title": snippet.get("title", ""),
+                "description": snippet.get("description", "")[:300],
+                "channel": snippet.get("channelTitle", ""),
+                "thumbnail": (
+                    snippet.get("thumbnails", {}).get("high")
+                    or snippet.get("thumbnails", {}).get("default")
+                    or {}
+                ).get("url", ""),
+                "playlist_url": f"https://www.youtube.com/playlist?list={playlist_id}",
+            }
+        )
 
     return results

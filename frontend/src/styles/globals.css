@@ -1,5 +1,5 @@
 /* Pulls the Inter font via Google Fonts CDN */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
 
 /* Tailwind directives — kept for any utility classes already in the codebase */
 @tailwind base;
@@ -171,7 +171,10 @@ input {
   color: var(--ink);
   background: var(--bg-surface);
   box-shadow: var(--shadow-sm);
-  transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background 150ms ease;
 }
 
 /* Hover: button lifts up-left; shadow appears larger */
@@ -355,7 +358,7 @@ input {
 
 .auth-divider::before,
 .auth-divider::after {
-  content: '';
+  content: "";
   flex: 1;
   height: 1px;
   background: var(--color-border);
@@ -557,7 +560,9 @@ input {
   background: var(--bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  transition: transform var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .course-card:hover {
@@ -766,7 +771,9 @@ input {
   cursor: pointer;
   opacity: 0;
   transform: scale(0.8);
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
 }
 
 .video-node.visible {
@@ -901,7 +908,7 @@ input {
 
 /* Invisible bridge so mouse can travel between dot and card */
 .node-card::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   bottom: 0;
@@ -1398,9 +1405,9 @@ input {
 }
 
 body:has(.discover-main) {
-  background: radial-gradient(circle at 10% 20%, rgba(140, 188, 255, 0.15), transparent 30%),
-              radial-gradient(circle at 90% 80%, rgba(255, 159, 202, 0.15), transparent 30%),
-              var(--bg-base);
+  background:
+    radial-gradient(circle at 10% 20%, rgba(140, 188, 255, 0.15), transparent 30%),
+    radial-gradient(circle at 90% 80%, rgba(255, 159, 202, 0.15), transparent 30%), var(--bg-base);
   min-height: 100vh;
 }
 
@@ -1438,7 +1445,9 @@ body:has(.discover-main) {
   border-radius: var(--radius-xl);
   padding: 36px;
   box-shadow: var(--shadow-md);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .discover-form:focus-within {
@@ -1738,7 +1747,11 @@ body:has(.discover-main) {
   overflow: hidden;
   border: var(--border-neo);
   border-radius: 999px;
-  background: repeating-linear-gradient(-45deg, var(--bg-muted) 0 12px, var(--bg-surface) 12px 24px);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--bg-muted) 0 12px,
+    var(--bg-surface) 12px 24px
+  );
 }
 
 .neo-meter span {

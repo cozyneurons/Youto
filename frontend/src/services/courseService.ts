@@ -1,9 +1,9 @@
-import api from './api';
-import type { Course, Lesson } from '../types';
+import api from "./api";
+import type { Course, Lesson } from "../types";
 
 export const courseService = {
   getCourses: async (): Promise<Course[]> => {
-    const { data } = await api.get<Course[]>('/api/courses/');
+    const { data } = await api.get<Course[]>("/api/courses/");
     return Array.isArray(data) ? data : [];
   },
 
@@ -32,7 +32,9 @@ export const courseService = {
   },
 
   generateSummary: async (lessonId: number): Promise<{ summary: string }> => {
-    const { data } = await api.post<{ summary: string }>(`/api/lessons/${lessonId}/generate-summary`);
+    const { data } = await api.post<{ summary: string }>(
+      `/api/lessons/${lessonId}/generate-summary`
+    );
     return data;
   },
 };

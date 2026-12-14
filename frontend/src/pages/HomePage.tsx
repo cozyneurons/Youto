@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import Navbar from '../components/common/Navbar';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useRef } from "react";
+import Navbar from "../components/common/Navbar";
+import { Link } from "react-router-dom";
 
 /* ── data ──────────────────────────────────────────────────────────────────── */
 interface Incident {
@@ -20,106 +20,116 @@ interface Incident {
 const incidents: Incident[] = [
   {
     id: 1,
-    title: 'The Recommendation Rabbit Hole',
-    category: 'distraction',
-    categoryLabel: 'Distraction',
-    duration: 'Several avoidable hours',
-    severity: 'High severity',
-    summary: 'User opened one tutorial and ended up watching unrelated videos for hours.',
-    issue: 'YouTube\'s recommendation algorithm actively fights your focus — every video ends with bait for the next click.',
-    action: 'Convert the playlist into a structured Youto course. A locked learning path removes the sidebar and keeps you on track.',
-    system: 'Structured Course Paths',
-    color: '#ffd84d',
+    title: "The Recommendation Rabbit Hole",
+    category: "distraction",
+    categoryLabel: "Distraction",
+    duration: "Several avoidable hours",
+    severity: "High severity",
+    summary: "User opened one tutorial and ended up watching unrelated videos for hours.",
+    issue:
+      "YouTube's recommendation algorithm actively fights your focus — every video ends with bait for the next click.",
+    action:
+      "Convert the playlist into a structured Youto course. A locked learning path removes the sidebar and keeps you on track.",
+    system: "Structured Course Paths",
+    color: "#ffd84d",
   },
   {
     id: 2,
-    title: 'The 10-Hour Tutorial Trap',
-    category: 'blocker',
-    categoryLabel: 'Time management failure',
-    duration: 'One wasted weekend',
-    severity: 'Critical severity',
-    summary: 'User started a 10-hour video without knowing if it covered what they needed.',
-    issue: 'Long-form YouTube content offers no upfront summary — you only find out it\'s irrelevant 40 minutes in.',
-    action: 'Use Youto\'s Gemini AI Summary to get a full breakdown of the video\'s content before committing to watch it.',
-    system: 'Gemini AI Video Summaries',
-    color: '#ff9d57',
+    title: "The 10-Hour Tutorial Trap",
+    category: "blocker",
+    categoryLabel: "Time management failure",
+    duration: "One wasted weekend",
+    severity: "Critical severity",
+    summary: "User started a 10-hour video without knowing if it covered what they needed.",
+    issue:
+      "Long-form YouTube content offers no upfront summary — you only find out it's irrelevant 40 minutes in.",
+    action:
+      "Use Youto's Gemini AI Summary to get a full breakdown of the video's content before committing to watch it.",
+    system: "Gemini AI Video Summaries",
+    color: "#ff9d57",
   },
   {
     id: 3,
-    title: 'The Abandoned Course',
-    category: 'failure',
-    categoryLabel: 'Accountability failure',
-    duration: 'Weeks of inaction',
-    severity: 'Critical severity',
-    summary: 'User bookmarked a playlist with good intentions, never returned to it.',
-    issue: 'YouTube has no reminders, no progress tracking, and no consequences for quitting.',
-    action: 'Set a deadline on your Youto course. You\'ll receive an email reminder if you miss it.',
-    system: 'Deadline & Email Reminders',
-    color: '#8cbcff',
+    title: "The Abandoned Course",
+    category: "failure",
+    categoryLabel: "Accountability failure",
+    duration: "Weeks of inaction",
+    severity: "Critical severity",
+    summary: "User bookmarked a playlist with good intentions, never returned to it.",
+    issue: "YouTube has no reminders, no progress tracking, and no consequences for quitting.",
+    action: "Set a deadline on your Youto course. You'll receive an email reminder if you miss it.",
+    system: "Deadline & Email Reminders",
+    color: "#8cbcff",
   },
   {
     id: 4,
-    title: 'Lost in the Middle',
-    category: 'distraction',
-    categoryLabel: 'Progress blindspot',
-    duration: 'Recurring every session',
-    severity: 'High severity',
-    summary: 'User could never remember which video they were on or what they had already covered.',
-    issue: 'YouTube watch history is a flat list — it gives no sense of how far you\'ve come or how far is left to go.',
-    action: 'Youto\'s animated progress path turns your course into a visual journey, showing exactly where you are and how much is left.',
-    system: 'Curvy Progress Path UI',
-    color: '#ff9fca',
+    title: "Lost in the Middle",
+    category: "distraction",
+    categoryLabel: "Progress blindspot",
+    duration: "Recurring every session",
+    severity: "High severity",
+    summary: "User could never remember which video they were on or what they had already covered.",
+    issue:
+      "YouTube watch history is a flat list — it gives no sense of how far you've come or how far is left to go.",
+    action:
+      "Youto's animated progress path turns your course into a visual journey, showing exactly where you are and how much is left.",
+    system: "Curvy Progress Path UI",
+    color: "#ff9fca",
   },
   {
     id: 6,
-    title: 'Learning Alone, Getting Nowhere',
-    category: 'blocker',
-    categoryLabel: 'Motivation failure',
-    duration: 'Ongoing',
-    severity: 'High severity',
-    summary: 'User lost motivation studying solo with no one to be accountable to.',
-    issue: 'Studying in isolation makes it easy to quit — there\'s no social pressure or shared progress to keep you going.',
-    action: 'Share your Youto course path with up to 5 friends. Watch each other\'s avatars progress in real time on the same path.',
-    system: 'Shared Course Paths',
-    color: '#a9e76c',
+    title: "Learning Alone, Getting Nowhere",
+    category: "blocker",
+    categoryLabel: "Motivation failure",
+    duration: "Ongoing",
+    severity: "High severity",
+    summary: "User lost motivation studying solo with no one to be accountable to.",
+    issue:
+      "Studying in isolation makes it easy to quit — there's no social pressure or shared progress to keep you going.",
+    action:
+      "Share your Youto course path with up to 5 friends. Watch each other's avatars progress in real time on the same path.",
+    system: "Shared Course Paths",
+    color: "#a9e76c",
   },
   {
     id: 7,
-    title: 'Notes Disconnected from Video',
-    category: 'blocker',
-    categoryLabel: 'Learning workflow failure',
-    duration: 'Every single session',
-    severity: 'Medium severity',
-    summary: 'User took notes in a separate app and lost context of which moment in the video they referred to.',
-    issue: 'Switching between a video and a notes app breaks focus and disconnects your insights from the exact moment that inspired them.',
-    action: 'Take notes directly inside Youto. Type a timestamp like 12:34 and it becomes a clickable button that jumps the video to that exact moment.',
-    system: 'In-video Notes with Timestamps',
-    color: '#c4b5fd',
+    title: "Notes Disconnected from Video",
+    category: "blocker",
+    categoryLabel: "Learning workflow failure",
+    duration: "Every single session",
+    severity: "Medium severity",
+    summary:
+      "User took notes in a separate app and lost context of which moment in the video they referred to.",
+    issue:
+      "Switching between a video and a notes app breaks focus and disconnects your insights from the exact moment that inspired them.",
+    action:
+      "Take notes directly inside Youto. Type a timestamp like 12:34 and it becomes a clickable button that jumps the video to that exact moment.",
+    system: "In-video Notes with Timestamps",
+    color: "#c4b5fd",
   },
 ];
 
-type Filter = 'all' | 'distraction' | 'blocker' | 'failure';
+type Filter = "all" | "distraction" | "blocker" | "failure";
 
 /* ── component ──────────────────────────────────────────────────────────────── */
 export default function HomePage() {
   const [selectedId, setSelectedId] = useState(1);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>("all");
   const [dreamMode, setDreamMode] = useState(true);
 
   const auditTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const selected = incidents.find(i => i.id === selectedId) ?? incidents[0];
-
+  const selected = incidents.find((i) => i.id === selectedId) ?? incidents[0];
 
   const handleFilter = (f: Filter) => {
     setFilter(f);
-    const vis = incidents.filter(i => f === 'all' || i.category === f);
-    if (vis.length && !vis.some(i => i.id === selectedId)) {
+    const vis = incidents.filter((i) => f === "all" || i.category === f);
+    if (vis.length && !vis.some((i) => i.id === selectedId)) {
       setSelectedId(vis[0].id);
     }
   };
 
-  const handleDream = () => setDreamMode(d => !d);
+  const handleDream = () => setDreamMode((d) => !d);
 
   useEffect(() => {
     return () => {
@@ -127,12 +137,22 @@ export default function HomePage() {
     };
   }, []);
 
-  const heroTitle = dreamMode ? <>Down the <span>Rabbit Hole</span></> : <>YouTube to <span>Structured Course</span></>;
+  const heroTitle = dreamMode ? (
+    <>
+      Down the <span>Rabbit Hole</span>
+    </>
+  ) : (
+    <>
+      YouTube to <span>Structured Course</span>
+    </>
+  );
   const heroDesc = dreamMode
-    ? 'Hours lost to the algorithm. Countless recommended videos watched. Zero original goals accomplished. Welcome to the doomscrolling state.'
-    : 'A routine tutorial search became a three-hour rabbit hole involving cat videos, clickbait, and one extremely persuasive algorithm.';
-  const eyebrow = dreamMode ? 'Algorithm Hypothesis · The Doomscrolling State' : 'Youto Operations · Conversion Postmortem';
-  const symbolLabel = dreamMode ? 'Focus status: LOST' : 'Learning overdue';
+    ? "Hours lost to the algorithm. Countless recommended videos watched. Zero original goals accomplished. Welcome to the doomscrolling state."
+    : "A routine tutorial search became a three-hour rabbit hole involving cat videos, clickbait, and one extremely persuasive algorithm.";
+  const eyebrow = dreamMode
+    ? "Algorithm Hypothesis · The Doomscrolling State"
+    : "Youto Operations · Conversion Postmortem";
+  const symbolLabel = dreamMode ? "Focus status: LOST" : "Learning overdue";
 
   return (
     <>
@@ -247,7 +267,7 @@ export default function HomePage() {
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;}}
       `}</style>
 
-      <div className={`hp2${dreamMode ? ' dream' : ''}`}>
+      <div className={`hp2${dreamMode ? " dream" : ""}`}>
         <main className="hp2-shell">
           {/* ── hero ── */}
           <header className="hp2-hero hp2-card">
@@ -259,186 +279,1129 @@ export default function HomePage() {
                 <Link to="/discover" className="hp2-btn-primary">
                   Discover Courses
                 </Link>
-                <button className="hp2-btn-secondary" onClick={handleDream} aria-pressed={dreamMode} type="button">
-                  Doomscroll Mode: {dreamMode ? 'ON' : 'OFF'}
+                <button
+                  className="hp2-btn-secondary"
+                  onClick={handleDream}
+                  aria-pressed={dreamMode}
+                  type="button"
+                >
+                  Doomscroll Mode: {dreamMode ? "ON" : "OFF"}
                 </button>
               </div>
             </div>
 
             <div className="hp2-hero-symbol" aria-hidden="true">
-              <svg className="hp2-illus" viewBox="210 0 635 440" xmlns="http://www.w3.org/2000/svg" fontFamily="Poppins, sans-serif" preserveAspectRatio="xMidYMid meet">
+              <svg
+                className="hp2-illus"
+                viewBox="210 0 635 440"
+                xmlns="http://www.w3.org/2000/svg"
+                fontFamily="Poppins, sans-serif"
+                preserveAspectRatio="xMidYMid meet"
+              >
                 <g id="cubes">
-                  <path d="M 300.0 276.0 L 332.0 260.0 L 332.0 306.0 L 300.0 322.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 268.0 260.0 L 300.0 276.0 L 300.0 322.0 L 268.0 306.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 300.0 244.0 L 332.0 260.0 L 300.0 276.0 L 268.0 260.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 268.0 292.0 L 300.0 276.0 L 300.0 322.0 L 268.0 338.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 236.0 276.0 L 268.0 292.0 L 268.0 338.0 L 236.0 322.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 268.0 260.0 L 300.0 276.0 L 268.0 292.0 L 236.0 276.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 332.0 292.0 L 364.0 276.0 L 364.0 322.0 L 332.0 338.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 300.0 276.0 L 332.0 292.0 L 332.0 338.0 L 300.0 322.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 332.0 260.0 L 364.0 276.0 L 332.0 292.0 L 300.0 276.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 300.0 308.0 L 332.0 292.0 L 332.0 338.0 L 300.0 354.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 268.0 292.0 L 300.0 308.0 L 300.0 354.0 L 268.0 338.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 300.0 276.0 L 332.0 292.0 L 300.0 308.0 L 268.0 292.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 364.0 308.0 L 396.0 292.0 L 396.0 338.0 L 364.0 354.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 332.0 292.0 L 364.0 308.0 L 364.0 354.0 L 332.0 338.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 364.0 276.0 L 396.0 292.0 L 364.0 308.0 L 332.0 292.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 332.0 324.0 L 364.0 308.0 L 364.0 354.0 L 332.0 370.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 300.0 308.0 L 332.0 324.0 L 332.0 370.0 L 300.0 354.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 332.0 292.0 L 364.0 308.0 L 332.0 324.0 L 300.0 308.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 396.0 324.0 L 428.0 308.0 L 428.0 354.0 L 396.0 370.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 364.0 308.0 L 396.0 324.0 L 396.0 370.0 L 364.0 354.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 396.0 292.0 L 428.0 308.0 L 396.0 324.0 L 364.0 308.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 364.0 340.0 L 396.0 324.0 L 396.0 370.0 L 364.0 386.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 332.0 324.0 L 364.0 340.0 L 364.0 386.0 L 332.0 370.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 364.0 308.0 L 396.0 324.0 L 364.0 340.0 L 332.0 324.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 396.0 310.0 L 428.0 294.0 L 428.0 340.0 L 396.0 356.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 364.0 294.0 L 396.0 310.0 L 396.0 356.0 L 364.0 340.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 396.0 278.0 L 428.0 294.0 L 396.0 310.0 L 364.0 294.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 428.0 280.0 L 460.0 264.0 L 460.0 310.0 L 428.0 326.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 396.0 264.0 L 428.0 280.0 L 428.0 326.0 L 396.0 310.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 428.0 248.0 L 460.0 264.0 L 428.0 280.0 L 396.0 264.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 460.0 250.0 L 492.0 234.0 L 492.0 280.0 L 460.0 296.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 428.0 234.0 L 460.0 250.0 L 460.0 296.0 L 428.0 280.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 460.0 218.0 L 492.0 234.0 L 460.0 250.0 L 428.0 234.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 492.0 220.0 L 524.0 204.0 L 524.0 250.0 L 492.0 266.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 460.0 204.0 L 492.0 220.0 L 492.0 266.0 L 460.0 250.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 492.0 188.0 L 524.0 204.0 L 492.0 220.0 L 460.0 204.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 220.0 L 588.0 204.0 L 588.0 250.0 L 556.0 266.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 204.0 L 556.0 220.0 L 556.0 266.0 L 524.0 250.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 188.0 L 588.0 204.0 L 556.0 220.0 L 524.0 204.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 236.0 L 556.0 220.0 L 556.0 266.0 L 524.0 282.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 492.0 220.0 L 524.0 236.0 L 524.0 282.0 L 492.0 266.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 204.0 L 556.0 220.0 L 524.0 236.0 L 492.0 220.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 236.0 L 620.0 220.0 L 620.0 266.0 L 588.0 282.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 220.0 L 588.0 236.0 L 588.0 282.0 L 556.0 266.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 204.0 L 620.0 220.0 L 588.0 236.0 L 556.0 220.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 492.0 252.0 L 524.0 236.0 L 524.0 282.0 L 492.0 298.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 460.0 236.0 L 492.0 252.0 L 492.0 298.0 L 460.0 282.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 492.0 220.0 L 524.0 236.0 L 492.0 252.0 L 460.0 236.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 252.0 L 588.0 236.0 L 588.0 282.0 L 556.0 298.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 236.0 L 556.0 252.0 L 556.0 298.0 L 524.0 282.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 220.0 L 588.0 236.0 L 556.0 252.0 L 524.0 236.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 620.0 252.0 L 652.0 236.0 L 652.0 282.0 L 620.0 298.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 236.0 L 620.0 252.0 L 620.0 298.0 L 588.0 282.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 620.0 220.0 L 652.0 236.0 L 620.0 252.0 L 588.0 236.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 268.0 L 556.0 252.0 L 556.0 298.0 L 524.0 314.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 492.0 252.0 L 524.0 268.0 L 524.0 314.0 L 492.0 298.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 236.0 L 556.0 252.0 L 524.0 268.0 L 492.0 252.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 268.0 L 620.0 252.0 L 620.0 298.0 L 588.0 314.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 252.0 L 588.0 268.0 L 588.0 314.0 L 556.0 298.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 236.0 L 620.0 252.0 L 588.0 268.0 L 556.0 252.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 652.0 268.0 L 684.0 252.0 L 684.0 298.0 L 652.0 314.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 620.0 252.0 L 652.0 268.0 L 652.0 314.0 L 620.0 298.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 652.0 236.0 L 684.0 252.0 L 652.0 268.0 L 620.0 252.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 284.0 L 588.0 268.0 L 588.0 314.0 L 556.0 330.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 524.0 268.0 L 556.0 284.0 L 556.0 330.0 L 524.0 314.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 252.0 L 588.0 268.0 L 556.0 284.0 L 524.0 268.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 620.0 284.0 L 652.0 268.0 L 652.0 314.0 L 620.0 330.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 268.0 L 620.0 284.0 L 620.0 330.0 L 588.0 314.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 620.0 252.0 L 652.0 268.0 L 620.0 284.0 L 588.0 268.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 300.0 L 620.0 284.0 L 620.0 330.0 L 588.0 346.0 Z" fill="#7FA3E0" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 556.0 284.0 L 588.0 300.0 L 588.0 346.0 L 556.0 330.0 Z" fill="#A9C3F2" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 588.0 268.0 L 620.0 284.0 L 588.0 300.0 L 556.0 284.0 Z" fill="#C9DBF7" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 652.0 254.0 L 684.0 238.0 L 684.0 284.0 L 652.0 300.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 620.0 238.0 L 652.0 254.0 L 652.0 300.0 L 620.0 284.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 652.0 222.0 L 684.0 238.0 L 652.0 254.0 L 620.0 238.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 224.0 L 716.0 208.0 L 716.0 254.0 L 684.0 270.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 652.0 208.0 L 684.0 224.0 L 684.0 270.0 L 652.0 254.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 192.0 L 716.0 208.0 L 684.0 224.0 L 652.0 208.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 178.0 L 780.0 162.0 L 780.0 208.0 L 748.0 224.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 162.0 L 748.0 178.0 L 748.0 224.0 L 716.0 208.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 146.0 L 780.0 162.0 L 748.0 178.0 L 716.0 162.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 132.0 L 780.0 116.0 L 780.0 162.0 L 748.0 178.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 116.0 L 748.0 132.0 L 748.0 178.0 L 716.0 162.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 100.0 L 780.0 116.0 L 748.0 132.0 L 716.0 116.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 86.0 L 780.0 70.0 L 780.0 116.0 L 748.0 132.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 70.0 L 748.0 86.0 L 748.0 132.0 L 716.0 116.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 54.0 L 780.0 70.0 L 748.0 86.0 L 716.0 70.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 194.0 L 748.0 178.0 L 748.0 224.0 L 716.0 240.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 178.0 L 716.0 194.0 L 716.0 240.0 L 684.0 224.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 162.0 L 748.0 178.0 L 716.0 194.0 L 684.0 178.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 780.0 194.0 L 812.0 178.0 L 812.0 224.0 L 780.0 240.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 178.0 L 780.0 194.0 L 780.0 240.0 L 748.0 224.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 780.0 162.0 L 812.0 178.0 L 780.0 194.0 L 748.0 178.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 148.0 L 748.0 132.0 L 748.0 178.0 L 716.0 194.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 132.0 L 716.0 148.0 L 716.0 194.0 L 684.0 178.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 116.0 L 748.0 132.0 L 716.0 148.0 L 684.0 132.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 780.0 148.0 L 812.0 132.0 L 812.0 178.0 L 780.0 194.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 132.0 L 780.0 148.0 L 780.0 194.0 L 748.0 178.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 780.0 116.0 L 812.0 132.0 L 780.0 148.0 L 748.0 132.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 210.0 L 716.0 194.0 L 716.0 240.0 L 684.0 256.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 652.0 194.0 L 684.0 210.0 L 684.0 256.0 L 652.0 240.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 178.0 L 716.0 194.0 L 684.0 210.0 L 652.0 194.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 210.0 L 780.0 194.0 L 780.0 240.0 L 748.0 256.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 194.0 L 748.0 210.0 L 748.0 256.0 L 716.0 240.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 178.0 L 780.0 194.0 L 748.0 210.0 L 716.0 194.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 164.0 L 780.0 148.0 L 780.0 194.0 L 748.0 210.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 148.0 L 748.0 164.0 L 748.0 210.0 L 716.0 194.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 748.0 132.0 L 780.0 148.0 L 748.0 164.0 L 716.0 148.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 226.0 L 748.0 210.0 L 748.0 256.0 L 716.0 272.0 Z" fill="#D0BD86" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 684.0 210.0 L 716.0 226.0 L 716.0 272.0 L 684.0 256.0 Z" fill="#E4D4A8" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M 716.0 194.0 L 748.0 210.0 L 716.0 226.0 L 684.0 210.0 Z" fill="#F3E9CE" stroke="#17140F" strokeWidth="2.5" strokeLinejoin="round" />
+                  <path
+                    d="M 300.0 276.0 L 332.0 260.0 L 332.0 306.0 L 300.0 322.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 268.0 260.0 L 300.0 276.0 L 300.0 322.0 L 268.0 306.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 300.0 244.0 L 332.0 260.0 L 300.0 276.0 L 268.0 260.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 268.0 292.0 L 300.0 276.0 L 300.0 322.0 L 268.0 338.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 236.0 276.0 L 268.0 292.0 L 268.0 338.0 L 236.0 322.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 268.0 260.0 L 300.0 276.0 L 268.0 292.0 L 236.0 276.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 332.0 292.0 L 364.0 276.0 L 364.0 322.0 L 332.0 338.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 300.0 276.0 L 332.0 292.0 L 332.0 338.0 L 300.0 322.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 332.0 260.0 L 364.0 276.0 L 332.0 292.0 L 300.0 276.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 300.0 308.0 L 332.0 292.0 L 332.0 338.0 L 300.0 354.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 268.0 292.0 L 300.0 308.0 L 300.0 354.0 L 268.0 338.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 300.0 276.0 L 332.0 292.0 L 300.0 308.0 L 268.0 292.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 364.0 308.0 L 396.0 292.0 L 396.0 338.0 L 364.0 354.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 332.0 292.0 L 364.0 308.0 L 364.0 354.0 L 332.0 338.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 364.0 276.0 L 396.0 292.0 L 364.0 308.0 L 332.0 292.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 332.0 324.0 L 364.0 308.0 L 364.0 354.0 L 332.0 370.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 300.0 308.0 L 332.0 324.0 L 332.0 370.0 L 300.0 354.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 332.0 292.0 L 364.0 308.0 L 332.0 324.0 L 300.0 308.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 396.0 324.0 L 428.0 308.0 L 428.0 354.0 L 396.0 370.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 364.0 308.0 L 396.0 324.0 L 396.0 370.0 L 364.0 354.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 396.0 292.0 L 428.0 308.0 L 396.0 324.0 L 364.0 308.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 364.0 340.0 L 396.0 324.0 L 396.0 370.0 L 364.0 386.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 332.0 324.0 L 364.0 340.0 L 364.0 386.0 L 332.0 370.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 364.0 308.0 L 396.0 324.0 L 364.0 340.0 L 332.0 324.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 396.0 310.0 L 428.0 294.0 L 428.0 340.0 L 396.0 356.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 364.0 294.0 L 396.0 310.0 L 396.0 356.0 L 364.0 340.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 396.0 278.0 L 428.0 294.0 L 396.0 310.0 L 364.0 294.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 428.0 280.0 L 460.0 264.0 L 460.0 310.0 L 428.0 326.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 396.0 264.0 L 428.0 280.0 L 428.0 326.0 L 396.0 310.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 428.0 248.0 L 460.0 264.0 L 428.0 280.0 L 396.0 264.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 460.0 250.0 L 492.0 234.0 L 492.0 280.0 L 460.0 296.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 428.0 234.0 L 460.0 250.0 L 460.0 296.0 L 428.0 280.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 460.0 218.0 L 492.0 234.0 L 460.0 250.0 L 428.0 234.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 492.0 220.0 L 524.0 204.0 L 524.0 250.0 L 492.0 266.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 460.0 204.0 L 492.0 220.0 L 492.0 266.0 L 460.0 250.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 492.0 188.0 L 524.0 204.0 L 492.0 220.0 L 460.0 204.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 220.0 L 588.0 204.0 L 588.0 250.0 L 556.0 266.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 204.0 L 556.0 220.0 L 556.0 266.0 L 524.0 250.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 188.0 L 588.0 204.0 L 556.0 220.0 L 524.0 204.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 236.0 L 556.0 220.0 L 556.0 266.0 L 524.0 282.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 492.0 220.0 L 524.0 236.0 L 524.0 282.0 L 492.0 266.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 204.0 L 556.0 220.0 L 524.0 236.0 L 492.0 220.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 236.0 L 620.0 220.0 L 620.0 266.0 L 588.0 282.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 220.0 L 588.0 236.0 L 588.0 282.0 L 556.0 266.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 204.0 L 620.0 220.0 L 588.0 236.0 L 556.0 220.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 492.0 252.0 L 524.0 236.0 L 524.0 282.0 L 492.0 298.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 460.0 236.0 L 492.0 252.0 L 492.0 298.0 L 460.0 282.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 492.0 220.0 L 524.0 236.0 L 492.0 252.0 L 460.0 236.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 252.0 L 588.0 236.0 L 588.0 282.0 L 556.0 298.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 236.0 L 556.0 252.0 L 556.0 298.0 L 524.0 282.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 220.0 L 588.0 236.0 L 556.0 252.0 L 524.0 236.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 620.0 252.0 L 652.0 236.0 L 652.0 282.0 L 620.0 298.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 236.0 L 620.0 252.0 L 620.0 298.0 L 588.0 282.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 620.0 220.0 L 652.0 236.0 L 620.0 252.0 L 588.0 236.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 268.0 L 556.0 252.0 L 556.0 298.0 L 524.0 314.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 492.0 252.0 L 524.0 268.0 L 524.0 314.0 L 492.0 298.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 236.0 L 556.0 252.0 L 524.0 268.0 L 492.0 252.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 268.0 L 620.0 252.0 L 620.0 298.0 L 588.0 314.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 252.0 L 588.0 268.0 L 588.0 314.0 L 556.0 298.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 236.0 L 620.0 252.0 L 588.0 268.0 L 556.0 252.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 652.0 268.0 L 684.0 252.0 L 684.0 298.0 L 652.0 314.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 620.0 252.0 L 652.0 268.0 L 652.0 314.0 L 620.0 298.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 652.0 236.0 L 684.0 252.0 L 652.0 268.0 L 620.0 252.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 284.0 L 588.0 268.0 L 588.0 314.0 L 556.0 330.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 524.0 268.0 L 556.0 284.0 L 556.0 330.0 L 524.0 314.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 252.0 L 588.0 268.0 L 556.0 284.0 L 524.0 268.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 620.0 284.0 L 652.0 268.0 L 652.0 314.0 L 620.0 330.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 268.0 L 620.0 284.0 L 620.0 330.0 L 588.0 314.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 620.0 252.0 L 652.0 268.0 L 620.0 284.0 L 588.0 268.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 300.0 L 620.0 284.0 L 620.0 330.0 L 588.0 346.0 Z"
+                    fill="#7FA3E0"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 556.0 284.0 L 588.0 300.0 L 588.0 346.0 L 556.0 330.0 Z"
+                    fill="#A9C3F2"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 588.0 268.0 L 620.0 284.0 L 588.0 300.0 L 556.0 284.0 Z"
+                    fill="#C9DBF7"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 652.0 254.0 L 684.0 238.0 L 684.0 284.0 L 652.0 300.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 620.0 238.0 L 652.0 254.0 L 652.0 300.0 L 620.0 284.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 652.0 222.0 L 684.0 238.0 L 652.0 254.0 L 620.0 238.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 224.0 L 716.0 208.0 L 716.0 254.0 L 684.0 270.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 652.0 208.0 L 684.0 224.0 L 684.0 270.0 L 652.0 254.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 192.0 L 716.0 208.0 L 684.0 224.0 L 652.0 208.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 178.0 L 780.0 162.0 L 780.0 208.0 L 748.0 224.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 162.0 L 748.0 178.0 L 748.0 224.0 L 716.0 208.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 146.0 L 780.0 162.0 L 748.0 178.0 L 716.0 162.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 132.0 L 780.0 116.0 L 780.0 162.0 L 748.0 178.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 116.0 L 748.0 132.0 L 748.0 178.0 L 716.0 162.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 100.0 L 780.0 116.0 L 748.0 132.0 L 716.0 116.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 86.0 L 780.0 70.0 L 780.0 116.0 L 748.0 132.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 70.0 L 748.0 86.0 L 748.0 132.0 L 716.0 116.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 54.0 L 780.0 70.0 L 748.0 86.0 L 716.0 70.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 194.0 L 748.0 178.0 L 748.0 224.0 L 716.0 240.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 178.0 L 716.0 194.0 L 716.0 240.0 L 684.0 224.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 162.0 L 748.0 178.0 L 716.0 194.0 L 684.0 178.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 780.0 194.0 L 812.0 178.0 L 812.0 224.0 L 780.0 240.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 178.0 L 780.0 194.0 L 780.0 240.0 L 748.0 224.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 780.0 162.0 L 812.0 178.0 L 780.0 194.0 L 748.0 178.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 148.0 L 748.0 132.0 L 748.0 178.0 L 716.0 194.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 132.0 L 716.0 148.0 L 716.0 194.0 L 684.0 178.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 116.0 L 748.0 132.0 L 716.0 148.0 L 684.0 132.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 780.0 148.0 L 812.0 132.0 L 812.0 178.0 L 780.0 194.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 132.0 L 780.0 148.0 L 780.0 194.0 L 748.0 178.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 780.0 116.0 L 812.0 132.0 L 780.0 148.0 L 748.0 132.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 210.0 L 716.0 194.0 L 716.0 240.0 L 684.0 256.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 652.0 194.0 L 684.0 210.0 L 684.0 256.0 L 652.0 240.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 178.0 L 716.0 194.0 L 684.0 210.0 L 652.0 194.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 210.0 L 780.0 194.0 L 780.0 240.0 L 748.0 256.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 194.0 L 748.0 210.0 L 748.0 256.0 L 716.0 240.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 178.0 L 780.0 194.0 L 748.0 210.0 L 716.0 194.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 164.0 L 780.0 148.0 L 780.0 194.0 L 748.0 210.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 148.0 L 748.0 164.0 L 748.0 210.0 L 716.0 194.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 748.0 132.0 L 780.0 148.0 L 748.0 164.0 L 716.0 148.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 226.0 L 748.0 210.0 L 748.0 256.0 L 716.0 272.0 Z"
+                    fill="#D0BD86"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 684.0 210.0 L 716.0 226.0 L 716.0 272.0 L 684.0 256.0 Z"
+                    fill="#E4D4A8"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 716.0 194.0 L 748.0 210.0 L 716.0 226.0 L 684.0 210.0 Z"
+                    fill="#F3E9CE"
+                    stroke="#17140F"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
                 </g>
                 <g id="people">
                   <g transform="translate(332.0 274.0) scale(1)">
                     <ellipse cx="0" cy="2" rx="14" ry="4" fill="#17140F22" />
-                    <rect x="-6" y="-40" width="12" height="24" rx="4" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-9" y="-16" width="7" height="16" rx="2" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="2" y="-16" width="7" height="16" rx="2" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-10" y="-62" width="20" height="26" rx="7" fill="#FFFFFF" stroke="#17140F" strokeWidth="2.5" />
-                    <circle cx="0" cy="-72" r="10" fill="#E8B98C" stroke="#17140F" strokeWidth="2.5" />
+                    <rect
+                      x="-6"
+                      y="-40"
+                      width="12"
+                      height="24"
+                      rx="4"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-9"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="2"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-10"
+                      y="-62"
+                      width="20"
+                      height="26"
+                      rx="7"
+                      fill="#FFFFFF"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <circle
+                      cx="0"
+                      cy="-72"
+                      r="10"
+                      fill="#E8B98C"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
                   </g>
                   <g transform="translate(364.0 330.0) scale(0.9)">
-                    <circle cx="0" cy="-20" r="20" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <path d="M -7 -28 L -7 -12 L 9 -20 Z" fill="#FAF6EA" stroke="#17140F" strokeWidth="2" strokeLinejoin="round" />
+                    <circle
+                      cx="0"
+                      cy="-20"
+                      r="20"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <path
+                      d="M -7 -28 L -7 -12 L 9 -20 Z"
+                      fill="#FAF6EA"
+                      stroke="#17140F"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
                   </g>
                   <g transform="translate(588.0 218.0) scale(1)">
                     <ellipse cx="0" cy="2" rx="14" ry="4" fill="#17140F22" />
-                    <rect x="-6" y="-40" width="12" height="24" rx="4" fill="#17140F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-9" y="-16" width="7" height="16" rx="2" fill="#17140F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="2" y="-16" width="7" height="16" rx="2" fill="#17140F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-10" y="-62" width="20" height="26" rx="7" fill="#FFFFFF" stroke="#17140F" strokeWidth="2.5" />
-                    <circle cx="0" cy="-72" r="10" fill="#E8B98C" stroke="#17140F" strokeWidth="2.5" />
+                    <rect
+                      x="-6"
+                      y="-40"
+                      width="12"
+                      height="24"
+                      rx="4"
+                      fill="#17140F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-9"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#17140F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="2"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#17140F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-10"
+                      y="-62"
+                      width="20"
+                      height="26"
+                      rx="7"
+                      fill="#FFFFFF"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <circle
+                      cx="0"
+                      cy="-72"
+                      r="10"
+                      fill="#E8B98C"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
                   </g>
                   <g transform="translate(556.0 266.0) scale(0.9)">
                     <ellipse cx="0" cy="2" rx="14" ry="4" fill="#17140F22" />
-                    <rect x="-6" y="-40" width="12" height="24" rx="4" fill="#17140F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-9" y="-16" width="7" height="16" rx="2" fill="#17140F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="2" y="-16" width="7" height="16" rx="2" fill="#17140F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-10" y="-62" width="20" height="26" rx="7" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <circle cx="0" cy="-72" r="10" fill="#E8B98C" stroke="#17140F" strokeWidth="2.5" />
+                    <rect
+                      x="-6"
+                      y="-40"
+                      width="12"
+                      height="24"
+                      rx="4"
+                      fill="#17140F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-9"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#17140F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="2"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#17140F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-10"
+                      y="-62"
+                      width="20"
+                      height="26"
+                      rx="7"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <circle
+                      cx="0"
+                      cy="-72"
+                      r="10"
+                      fill="#E8B98C"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
                   </g>
                   <g transform="translate(748.0 100.0) scale(1)">
                     <ellipse cx="0" cy="2" rx="14" ry="4" fill="#17140F22" />
-                    <rect x="-6" y="-40" width="12" height="24" rx="4" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-9" y="-16" width="7" height="16" rx="2" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="2" y="-16" width="7" height="16" rx="2" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <rect x="-10" y="-62" width="20" height="26" rx="7" fill="#FFFFFF" stroke="#17140F" strokeWidth="2.5" />
-                    <circle cx="0" cy="-72" r="10" fill="#E8B98C" stroke="#17140F" strokeWidth="2.5" />
+                    <rect
+                      x="-6"
+                      y="-40"
+                      width="12"
+                      height="24"
+                      rx="4"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-9"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="2"
+                      y="-16"
+                      width="7"
+                      height="16"
+                      rx="2"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <rect
+                      x="-10"
+                      y="-62"
+                      width="20"
+                      height="26"
+                      rx="7"
+                      fill="#FFFFFF"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <circle
+                      cx="0"
+                      cy="-72"
+                      r="10"
+                      fill="#E8B98C"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
                   </g>
                   <g transform="translate(748.0 76.0) scale(0.8)">
-                    <circle cx="0" cy="-20" r="20" fill="#C1673F" stroke="#17140F" strokeWidth="2.5" />
-                    <path d="M -7 -28 L -7 -12 L 9 -20 Z" fill="#FAF6EA" stroke="#17140F" strokeWidth="2" strokeLinejoin="round" />
+                    <circle
+                      cx="0"
+                      cy="-20"
+                      r="20"
+                      fill="#C1673F"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <path
+                      d="M -7 -28 L -7 -12 L 9 -20 Z"
+                      fill="#FAF6EA"
+                      stroke="#17140F"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
                   </g>
                 </g>
                 <g id="labels">
                   <g transform="translate(266.8 228.0)">
-                    <rect width="130.4" height="34" rx="17.0" fill="#EFE6D2" stroke="#17140F" strokeWidth="2.5" />
-                    <text x="65.2" y="22.0" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="600" fontSize="14" fill="#17140F">Video Import</text>
+                    <rect
+                      width="130.4"
+                      height="34"
+                      rx="17.0"
+                      fill="#EFE6D2"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <text
+                      x="65.2"
+                      y="22.0"
+                      textAnchor="middle"
+                      fontFamily="Poppins, sans-serif"
+                      fontWeight="600"
+                      fontSize="14"
+                      fill="#17140F"
+                    >
+                      Video Import
+                    </text>
                   </g>
                   <g transform="translate(304.7 330.0)">
-                    <rect width="138.6" height="34" rx="17.0" fill="#EFE6D2" stroke="#17140F" strokeWidth="2.5" />
-                    <text x="69.3" y="22.0" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="600" fontSize="14" fill="#17140F">Auto-Chapters</text>
+                    <rect
+                      width="138.6"
+                      height="34"
+                      rx="17.0"
+                      fill="#EFE6D2"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <text
+                      x="69.3"
+                      y="22.0"
+                      textAnchor="middle"
+                      fontFamily="Poppins, sans-serif"
+                      fontWeight="600"
+                      fontSize="14"
+                      fill="#17140F"
+                    >
+                      Auto-Chapters
+                    </text>
                   </g>
                   <g transform="translate(502.3 100.0)">
-                    <rect width="171.4" height="34" rx="17.0" fill="#DCE9FB" stroke="#17140F" strokeWidth="2.5" />
-                    <text x="85.7" y="22.0" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="600" fontSize="14" fill="#17140F">Structured Course</text>
+                    <rect
+                      width="171.4"
+                      height="34"
+                      rx="17.0"
+                      fill="#DCE9FB"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <text
+                      x="85.7"
+                      y="22.0"
+                      textAnchor="middle"
+                      fontFamily="Poppins, sans-serif"
+                      fontWeight="600"
+                      fontSize="14"
+                      fill="#17140F"
+                    >
+                      Structured Course
+                    </text>
                   </g>
 
                   <g transform="translate(662.3 12.0)">
-                    <rect width="171.4" height="34" rx="17.0" fill="#EFE6D2" stroke="#17140F" strokeWidth="2.5" />
-                    <text x="85.7" y="22.0" textAnchor="middle" fontFamily="Poppins, sans-serif" fontWeight="600" fontSize="14" fill="#17140F">Progress Tracking</text>
+                    <rect
+                      width="171.4"
+                      height="34"
+                      rx="17.0"
+                      fill="#EFE6D2"
+                      stroke="#17140F"
+                      strokeWidth="2.5"
+                    />
+                    <text
+                      x="85.7"
+                      y="22.0"
+                      textAnchor="middle"
+                      fontFamily="Poppins, sans-serif"
+                      fontWeight="600"
+                      fontSize="14"
+                      fill="#17140F"
+                    >
+                      Progress Tracking
+                    </text>
                   </g>
                 </g>
               </svg>
@@ -450,15 +1413,41 @@ export default function HomePage() {
           <section className="hp2-stats" aria-label="Project statistics">
             <div className="hp2-stats-thread" aria-hidden="true">
               <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="hp2-thread-svg">
-                <path d="M -20,30 C 50,30 80,35 125,35 C 225,35 275,25 375,25 C 475,25 525,45 625,45 C 725,45 775,20 875,20 C 950,20 980,15 1020,15" fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
+                <path
+                  d="M -20,30 C 50,30 80,35 125,35 C 225,35 275,25 375,25 C 475,25 525,45 625,45 C 725,45 775,20 875,20 C 950,20 980,15 1020,15"
+                  fill="none"
+                  stroke="var(--ink)"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
               </svg>
             </div>
             {[
-              { cls: 'yellow', label: 'Total lost time', val: '20', sub: 'hours lost to recommended videos' },
-              { cls: 'blue', label: 'Actual learning', val: '10', sub: 'minutes of actual tutorial watched' },
-              { cls: 'pink', label: 'Longest distraction', val: '7', sub: 'hours spent on YouTube Shorts' },
-              { cls: 'green', label: 'Focus deployed', val: '1', sub: 'course successfully converted' },
-            ].map(s => (
+              {
+                cls: "yellow",
+                label: "Total lost time",
+                val: "20",
+                sub: "hours lost to recommended videos",
+              },
+              {
+                cls: "blue",
+                label: "Actual learning",
+                val: "10",
+                sub: "minutes of actual tutorial watched",
+              },
+              {
+                cls: "pink",
+                label: "Longest distraction",
+                val: "7",
+                sub: "hours spent on YouTube Shorts",
+              },
+              {
+                cls: "green",
+                label: "Focus deployed",
+                val: "1",
+                sub: "course successfully converted",
+              },
+            ].map((s) => (
               <article key={s.label} className={`hp2-stat hp2-card ${s.cls}`}>
                 <p className="hp2-eyebrow">{s.label}</p>
                 <strong>{s.val}</strong>
@@ -467,24 +1456,35 @@ export default function HomePage() {
             ))}
           </section>
 
-
-
           {/* ── incidents ── */}
           <section className="hp2-incidents">
             <div className="hp2-section-head">
               <div>
                 <p className="hp2-eyebrow">Incident registry</p>
-                <h2 style={{ color: dreamMode ? 'var(--accent-hover)' : 'inherit', transition: 'color 0.3s' }}>Where the journey went wrong</h2>
+                <h2
+                  style={{
+                    color: dreamMode ? "var(--accent-hover)" : "inherit",
+                    transition: "color 0.3s",
+                  }}
+                >
+                  Where the journey went wrong
+                </h2>
               </div>
               <div className="hp2-filters" aria-label="Incident filters">
-                {(['all', 'distraction', 'blocker', 'failure'] as Filter[]).map(f => (
+                {(["all", "distraction", "blocker", "failure"] as Filter[]).map((f) => (
                   <button
                     key={f}
-                    className={`hp2-filter${filter === f ? ' active' : ''}`}
+                    className={`hp2-filter${filter === f ? " active" : ""}`}
                     type="button"
                     onClick={() => handleFilter(f)}
                   >
-                    {f === 'all' ? 'All' : f === 'distraction' ? 'Distractions' : f === 'blocker' ? 'Blockers' : 'Drop-offs'}
+                    {f === "all"
+                      ? "All"
+                      : f === "distraction"
+                        ? "Distractions"
+                        : f === "blocker"
+                          ? "Blockers"
+                          : "Drop-offs"}
                   </button>
                 ))}
               </div>
@@ -492,20 +1492,26 @@ export default function HomePage() {
 
             <div className="hp2-workspace">
               <div className="hp2-grid">
-                {incidents.map(inc => {
-                  const hidden = filter !== 'all' && inc.category !== filter;
+                {incidents.map((inc) => {
+                  const hidden = filter !== "all" && inc.category !== filter;
                   return (
-                    <div key={inc.id} className={`hp2-timeline-item${hidden ? ' hidden' : ''}`}>
-                      <div className="hp2-timeline-dot" style={{ backgroundColor: inc.color }} aria-hidden="true" />
+                    <div key={inc.id} className={`hp2-timeline-item${hidden ? " hidden" : ""}`}>
+                      <div
+                        className="hp2-timeline-dot"
+                        style={{ backgroundColor: inc.color }}
+                        aria-hidden="true"
+                      />
                       <button
-                        className={`hp2-icard${inc.id === selectedId ? ' sel' : ''}`}
+                        className={`hp2-icard${inc.id === selectedId ? " sel" : ""}`}
                         type="button"
-                        style={{ '--card-c': inc.color } as React.CSSProperties}
+                        style={{ "--card-c": inc.color } as React.CSSProperties}
                         onClick={() => setSelectedId(inc.id)}
                         aria-label={`View ${inc.title} incident`}
                       >
                         <div className="hp2-icard-top">
-                          <span className="hp2-icard-idx">Incident {String(inc.id).padStart(2, '0')}</span>
+                          <span className="hp2-icard-idx">
+                            Incident {String(inc.id).padStart(2, "0")}
+                          </span>
                           <span className="hp2-icard-dur">{inc.duration}</span>
                         </div>
                         <h3>{inc.title}</h3>
@@ -518,8 +1524,12 @@ export default function HomePage() {
 
               <aside className="hp2-inspector hp2-card" aria-live="polite">
                 <div className="hp2-inspector-top">
-                  <span className="hp2-badge" style={{ background: selected.color }}>{selected.severity}</span>
-                  <span className="hp2-inc-num">Incident {String(selected.id).padStart(2, '0')}</span>
+                  <span className="hp2-badge" style={{ background: selected.color }}>
+                    {selected.severity}
+                  </span>
+                  <span className="hp2-inc-num">
+                    Incident {String(selected.id).padStart(2, "0")}
+                  </span>
                 </div>
                 <p className="hp2-detail-cat">{selected.categoryLabel}</p>
                 <h3>{selected.title}</h3>
@@ -540,12 +1550,7 @@ export default function HomePage() {
               </aside>
             </div>
           </section>
-
-
-
         </main>
-
-
       </div>
     </>
   );

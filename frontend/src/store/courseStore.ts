@@ -1,6 +1,6 @@
-import { create } from 'zustand';
-import type { Course, Lesson } from '../types';
-import { courseService } from '../services/courseService';
+import { create } from "zustand";
+import type { Course, Lesson } from "../types";
+import { courseService } from "../services/courseService";
 
 interface CourseState {
   courses: Course[];
@@ -32,7 +32,7 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       const courses = await courseService.getCourses();
       set({ courses });
     } catch (e: any) {
-      set({ error: e.response?.data?.detail || 'Failed to fetch courses' });
+      set({ error: e.response?.data?.detail || "Failed to fetch courses" });
     } finally {
       set({ isLoading: false });
     }
@@ -45,13 +45,14 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       const course = await courseService.getCourse(id);
       set({ currentCourse: course, lessons: course.lessons ?? [] });
     } catch (e: any) {
-      set({ error: e.response?.data?.detail || 'Failed to fetch course' });
+      set({ error: e.response?.data?.detail || "Failed to fetch course" });
     } finally {
       set({ isLoading: false });
     }
   },
 
-  setCurrentCourse: (course) => set({ currentCourse: course, lessons: course.lessons ?? [], isLoading: false, error: null }),
+  setCurrentCourse: (course) =>
+    set({ currentCourse: course, lessons: course.lessons ?? [], isLoading: false, error: null }),
 
   fetchLessons: async (courseId) => {
     const lessons = await courseService.getLessons(courseId);
@@ -65,7 +66,10 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       const updated = await courseService.updateCourse(id, { title: newTitle });
       set((state) => ({
         courses: state.courses.map((c) => (c.id === id ? { ...c, title: updated.title } : c)),
-        currentCourse: state.currentCourse?.id === id ? { ...state.currentCourse, title: updated.title } : state.currentCourse,
+        currentCourse:
+          state.currentCourse?.id === id
+            ? { ...state.currentCourse, title: updated.title }
+            : state.currentCourse,
       }));
     } catch (e: any) {
       console.error("Rename failed", e);
@@ -89,7 +93,10 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       const updated = await courseService.updateCourse(id, { deadline });
       set((state) => ({
         courses: state.courses.map((c) => (c.id === id ? { ...c, deadline: updated.deadline } : c)),
-        currentCourse: state.currentCourse?.id === id ? { ...state.currentCourse, deadline: updated.deadline } : state.currentCourse,
+        currentCourse:
+          state.currentCourse?.id === id
+            ? { ...state.currentCourse, deadline: updated.deadline }
+            : state.currentCourse,
       }));
     } catch (e: any) {
       console.error("Update deadline failed", e);

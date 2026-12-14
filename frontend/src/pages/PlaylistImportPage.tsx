@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import Navbar from '../components/common/Navbar';
-import { uploadService } from '../services/uploadService';
-import { useCourseStore } from '../store/courseStore';
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import Navbar from "../components/common/Navbar";
+import { uploadService } from "../services/uploadService";
+import { useCourseStore } from "../store/courseStore";
 
 export default function PlaylistImportPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const listId = searchParams.get('list');
+  const listId = searchParams.get("list");
   const hasRun = useRef<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -19,9 +19,11 @@ export default function PlaylistImportPage() {
 
     if (!listId) {
       hasRun.current = null;
-      setErrorMsg('No playlist ID found in URL.');
-      timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 2000);
-      return () => { if (timerId) clearTimeout(timerId); };
+      setErrorMsg("No playlist ID found in URL.");
+      timerId = setTimeout(() => navigate("/dashboard", { replace: true }), 2000);
+      return () => {
+        if (timerId) clearTimeout(timerId);
+      };
     }
 
     setErrorMsg(null);
@@ -31,26 +33,28 @@ export default function PlaylistImportPage() {
 
     const importPlaylist = async () => {
       try {
-        const youtubeUrl = new URL('https://www.youtube.com/playlist');
-        youtubeUrl.searchParams.set('list', listId);
-        const course = await uploadService.extractPlaylist(youtubeUrl.toString(), { signal: abortController.signal });
+        const youtubeUrl = new URL("https://www.youtube.com/playlist");
+        youtubeUrl.searchParams.set("list", listId);
+        const course = await uploadService.extractPlaylist(youtubeUrl.toString(), {
+          signal: abortController.signal,
+        });
         if (isActive) {
           useCourseStore.getState().setCurrentCourse(course);
           navigate(`/course/${course.id}`, { replace: true });
         }
       } catch (err: any) {
-        if (isActive && err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
+        if (isActive && err.name !== "CanceledError" && err.code !== "ERR_CANCELED") {
           const detail = err.response?.data?.detail;
-          let errorMessage = 'Failed to import playlist.';
-          if (typeof detail === 'string') {
+          let errorMessage = "Failed to import playlist.";
+          if (typeof detail === "string") {
             errorMessage = detail;
           } else if (Array.isArray(detail)) {
-            errorMessage = detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+            errorMessage = detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
           } else if (detail) {
             errorMessage = JSON.stringify(detail);
           }
           setErrorMsg(errorMessage);
-          timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 3000);
+          timerId = setTimeout(() => navigate("/dashboard", { replace: true }), 3000);
         }
       }
     };
@@ -71,7 +75,9 @@ export default function PlaylistImportPage() {
         <div className="card text-center max-w-md p-10 animate-fade-in flex flex-col items-center">
           {errorMsg ? (
             <>
-              <div className="w-16 h-16 border-4 border-red-500 text-red-500 rounded-full flex items-center justify-center text-2xl mb-6">!</div>
+              <div className="w-16 h-16 border-4 border-red-500 text-red-500 rounded-full flex items-center justify-center text-2xl mb-6">
+                !
+              </div>
               <h1 className="text-2xl font-bold mb-4 text-red-600">Import Failed</h1>
               <p className="text-gray-600">{errorMsg}</p>
             </>
@@ -79,7 +85,9 @@ export default function PlaylistImportPage() {
             <>
               <div className="w-16 h-16 border-4 border-yellow border-t-ink rounded-full animate-spin mb-6"></div>
               <h1 className="text-2xl font-bold mb-4">Loading Playlist...</h1>
-              <p className="text-gray-600">Building your structured course. This will just take a second...</p>
+              <p className="text-gray-600">
+                Building your structured course. This will just take a second...
+              </p>
             </>
           )}
         </div>

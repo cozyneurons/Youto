@@ -4,9 +4,9 @@
    wherever the lesson phase label changes. Friend / current-user avatars are
    pinned above whichever node they are currently at. */
 
-import type { Lesson } from '../../types';
-import VideoNode from './VideoNode';
-import type { FriendProgress } from '../../pages/CoursePage';
+import type { Lesson } from "../../types";
+import VideoNode from "./VideoNode";
+import type { FriendProgress } from "../../pages/CoursePage";
 
 /* ── Prop types ─────────────────────────────────────────────────────────────*/
 interface Props {
@@ -26,7 +26,13 @@ interface Props {
  * PathGraph renders a sinusoidal SVG path with VideoNode items
  * alternating left and right along the path — like a winding road.
  */
-export default function PathGraph({ lessons, courseId, completedLessons, friends = [], currentUser }: Props) {
+export default function PathGraph({
+  lessons,
+  courseId,
+  completedLessons,
+  friends = [],
+  currentUser,
+}: Props) {
   /* ── Layout constants ────────────────────────────────────────────────────
      NODE_HEIGHT  → base vertical spacing between consecutive node centres
      SECTION_GAP  → extra vertical space inserted between phase groups
@@ -47,7 +53,7 @@ export default function PathGraph({ lessons, courseId, completedLessons, friends
   let currentPhase = "Phase 1";
 
   if (lessons.length > 0) {
-    const firstValid = lessons.find(l => l.phase && l.phase.trim() !== "");
+    const firstValid = lessons.find((l) => l.phase && l.phase.trim() !== "");
     if (firstValid) {
       currentPhase = firstValid.phase!.trim();
     }
@@ -58,7 +64,7 @@ export default function PathGraph({ lessons, courseId, completedLessons, friends
      along with its section index and phase name for divider placement. */
   const pts = lessons.map((lesson, i) => {
     const rawPhase = lesson.phase?.trim();
-    const phaseName = (rawPhase && rawPhase !== "") ? rawPhase : currentPhase;
+    const phaseName = rawPhase && rawPhase !== "" ? rawPhase : currentPhase;
 
     // If phase changes, we increment section index
     if (i > 0 && phaseName !== currentPhase) {
@@ -103,7 +109,7 @@ export default function PathGraph({ lessons, courseId, completedLessons, friends
      The path always starts at the top-centre (cx, 0) so there is a lead-in
      segment before the first node. */
   const buildPath = (pointsToDraw: typeof pts) => {
-    if (pointsToDraw.length === 0) return '';
+    if (pointsToDraw.length === 0) return "";
     let d = `M ${cx} 0`;
     pointsToDraw.forEach((pt, i) => {
       const prevY = i === 0 ? 0 : pointsToDraw[i - 1].y;
@@ -126,7 +132,7 @@ export default function PathGraph({ lessons, courseId, completedLessons, friends
 
   /* ── Render ─────────────────────────────────────────────────────────────*/
   return (
-    <div className="path-graph-container" style={{ position: 'relative', minHeight: totalHeight }}>
+    <div className="path-graph-container" style={{ position: "relative", minHeight: totalHeight }}>
       {/* ── SVG layer: draws the dashed background path and the solid
            blue completed-progress overlay on top of it ── */}
       <svg
@@ -159,13 +165,29 @@ export default function PathGraph({ lessons, courseId, completedLessons, friends
 
       {/* ── HTML node layer: absolutely positioned over the SVG ──
            Phase-badge dividers come first so nodes render on top of them. */}
-      <div className="path-nodes" style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: SVG_WIDTH, height: totalHeight }}>
+      <div
+        className="path-nodes"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: SVG_WIDTH,
+          height: totalHeight,
+        }}
+      >
         {/* Phase / section labels floating at each phase boundary */}
-        {dividers.map(div => (
+        {dividers.map((div) => (
           <div
             key={`div-${div.id}`}
             className="section-badge"
-            style={{ position: 'absolute', left: cx, top: div.y, transform: 'translate(-50%, -50%)', zIndex: 5 }}
+            style={{
+              position: "absolute",
+              left: cx,
+              top: div.y,
+              transform: "translate(-50%, -50%)",
+              zIndex: 5,
+            }}
           >
             {div.label}
           </div>
@@ -175,42 +197,69 @@ export default function PathGraph({ lessons, courseId, completedLessons, friends
              (current user or friends) who are currently at that lesson. */}
         {lessons.map((lesson, i) => {
           // Users who are at this exact lesson index
-          const activeUsersAtNode = allUsers.filter(u => u.active_index === i);
+          const activeUsersAtNode = allUsers.filter((u) => u.active_index === i);
 
           return (
-            <div key={lesson.id} style={{ position: 'absolute', left: pts[i].x, top: pts[i].y, transform: 'translate(-50%, -50%)', zIndex: 10 }}>
+            <div
+              key={lesson.id}
+              style={{
+                position: "absolute",
+                left: pts[i].x,
+                top: pts[i].y,
+                transform: "translate(-50%, -50%)",
+                zIndex: 10,
+              }}
+            >
               <VideoNode
                 lesson={lesson}
                 courseId={courseId}
                 completed={!!completedLessons[lesson.id]}
                 isActive={i === activeIndex}
-                side={i % 2 === 0 ? 'left' : 'right'}
+                side={i % 2 === 0 ? "left" : "right"}
               />
 
               {/* Render avatars of users who are at this node */}
               {activeUsersAtNode.length > 0 && (
-                <div style={{
-                  position: 'absolute',
-                  top: '-32px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  display: 'flex',
-                  gap: '4px',
-                  alignItems: 'center',
-                  background: 'var(--bg-elevated)',
-                  padding: '4px 6px',
-                  borderRadius: '16px',
-                  border: '1px solid var(--color-border)',
-                  boxShadow: 'var(--shadow-sm)',
-                  pointerEvents: 'none'
-                }}>
-                  {activeUsersAtNode.map(u => (
-                    <div key={u.user_id} title={u.name} style={{
-                      width: '24px', height: '24px', borderRadius: '50%', background: 'var(--accent)',
-                      color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold'
-                    }}>
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "-32px",
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    display: "flex",
+                    gap: "4px",
+                    alignItems: "center",
+                    background: "var(--bg-elevated)",
+                    padding: "4px 6px",
+                    borderRadius: "16px",
+                    border: "1px solid var(--color-border)",
+                    boxShadow: "var(--shadow-sm)",
+                    pointerEvents: "none",
+                  }}
+                >
+                  {activeUsersAtNode.map((u) => (
+                    <div
+                      key={u.user_id}
+                      title={u.name}
+                      style={{
+                        width: "24px",
+                        height: "24px",
+                        borderRadius: "50%",
+                        background: "var(--accent)",
+                        color: "#fff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "12px",
+                        fontWeight: "bold",
+                      }}
+                    >
                       {u.avatar_url ? (
-                        <img src={u.avatar_url} alt={u.name} style={{ width: '100%', height: '100%', borderRadius: '50%' }} />
+                        <img
+                          src={u.avatar_url}
+                          alt={u.name}
+                          style={{ width: "100%", height: "100%", borderRadius: "50%" }}
+                        />
                       ) : (
                         u.name.charAt(0).toUpperCase()
                       )}

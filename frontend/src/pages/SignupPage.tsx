@@ -1,5 +1,5 @@
-import Navbar from '../components/common/Navbar';
-import GoogleAuth from '../components/auth/GoogleAuth';
+import Navbar from "../components/common/Navbar";
+import GoogleAuth from "../components/auth/GoogleAuth";
 
 export default function SignupPage() {
   return (

@@ -1,6 +1,6 @@
 # Production Docker Compose — Youto
 # Uses pre-built GHCR images (pushed by GitHub Actions CI/CD)
-# Frontend is served by Netlify
+# Frontend is served separately (Vercel / Netlify)
 # All secrets (POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB) must be set in .env
 # Never commit .env — it is gitignored
 

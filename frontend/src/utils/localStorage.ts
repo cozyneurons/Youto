@@ -1,6 +1,6 @@
-const TOKEN_KEY = 'youto_access_token';
-const REFRESH_TOKEN_KEY = 'youto_refresh_token';
-const USER_KEY = 'youto_user';
+const TOKEN_KEY = "youto_access_token";
+const REFRESH_TOKEN_KEY = "youto_refresh_token";
+const USER_KEY = "youto_user";
 
 export const ls = {
   getToken: (): string | null => localStorage.getItem(TOKEN_KEY),

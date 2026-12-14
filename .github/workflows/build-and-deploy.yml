@@ -35,7 +35,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install backend deps
-        run: pip install -r backend/requirements.txt
+        run: pip install -r backend/requirements-dev.txt
 
       - name: Run backend tests
         working-directory: backend
@@ -165,5 +165,3 @@ jobs:
             https://api.youto.app/api/health \
             && echo "✅ HTTPS Health check passed" \
             || (echo "❌ Health check failed" && exit 1)
-
-

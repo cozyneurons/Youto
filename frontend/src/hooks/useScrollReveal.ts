@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 /**
  * useScrollReveal — Intersection Observer hook.
@@ -16,7 +16,7 @@ export function useScrollReveal(threshold = 0.15) {
       ([entry]) => {
         if (entry.isIntersecting) setIsVisible(true);
       },
-      { threshold },
+      { threshold }
     );
 
     observer.observe(el);

@@ -3,16 +3,25 @@
 ## 📁 Project Root Structure
 
 ```text
-youtube-course-converter/
-├── frontend/                          # React Vite application
-├── backend/                           # FastAPI application
+Youto/
+├── frontend/                          # React Vite application (Vercel / Netlify)
+├── backend/                           # FastAPI application (AWS EC2 Docker)
+├── docs/
+│   ├── architecture/                  # System, Backend, Frontend, and v2 specs
+│   ├── deployment/                    # Production deployment guide
+│   ├── Progress.md                    # Engineering changelog
+│   └── SDLC_SETUP.md                  # Step-by-step SDLC cleanup & setup checklist
 ├── .github/
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   ├── ISSUE_TEMPLATE/
 │   └── workflows/
-│       ├── build-and-deploy.yml      # Docker build + Oracle deploy
-│       └── test.yml                  # Run tests on push
+│       ├── build-and-deploy.yml       # Test + GHCR build + Trivy scan + EC2 deploy
+│       └── test.yml                   # Run backend tests & frontend typecheck
 ├── docker-compose.yml                 # Local development setup
+├── docker-compose.prod.yml            # Production EC2 stack
+├── CONTRIBUTING.md
+├── SECURITY.md
 ├── README.md
-├── ARCHITECTURE.md
 └── .gitignore
 ```
 
@@ -28,30 +37,28 @@ Developer:
 
 GitHub Actions Workflow (.github/workflows/build-and-deploy.yml):
 1. Checkout code
-2. Run tests (npm test, pytest)
-3. Build Docker image (Dockerfile)
-4. Tag image: youtube-course:latest
-5. Push to Docker Hub / GitHub Container Registry
-6. SSH into Oracle Cloud VM
-7. Execute deploy script:
-   - git pull origin main
-   - docker-compose pull
-   - docker-compose up -d
-   - Run database migrations
-   - Health check
+2. Run backend tests (pytest) & frontend typecheck (tsc --noEmit)
+3. Build backend & frontend Docker images
+4. Tag images: :latest and :<commit-sha>
+5. Push to GitHub Container Registry (ghcr.io/cozyneurons/youto)
+6. Scan images with Trivy (CRITICAL, HIGH)
+7. SSH into AWS EC2 (ap-southeast-2)
+8. Execute deploy script:
+   - docker compose pull
+   - docker compose up -d --remove-orphans
+   - Run Alembic migrations (alembic upgrade head)
+   - Smoke test https://api.youto.app/api/health
 
-Oracle Cloud VM:
-- Docker container pulls image
-- Restarts FastAPI service
+AWS EC2 (t3.small, ap-southeast-2):
+- Docker container pulls backend image
+- Restarts FastAPI service behind Nginx + Certbot HTTPS
 - Database migrations applied
-- Redis cache invalidated
-- API ready
+- API ready at https://api.youto.app
 
-Netlify:
-- Detects git push on frontend/
+Frontend (Vercel / Netlify):
+- Detects git push on main
 - Runs: npm run build
-- Deploys to CDN
-- yoursitehere.dev updated
+- Deploys to CDN at https://youto.app
 
 Result:
 ✅ Both frontend + backend live within 5 minutes
@@ -99,9 +106,9 @@ Frontend ←→ Backend Communication:
 | **PostgreSQL vs MongoDB** | Relational structure needed, better for joining data |
 | **Redis caching** | Speeds up Gemini responses (cache for 24h) |
 | **Separate frontend/backend** | Easier deployment, better separation of concerns |
-| **Celery for async tasks** | Video processing + Gemini calls shouldn't block requests |
+| **FastAPI BackgroundTasks + Cron Recovery** | Replaces Celery to eliminate dedicated worker overhead while preserving durable retries via PostgreSQL status leases and `/api/cron/retry-extractions` |
 | **JWT + Refresh tokens** | Stateless auth, scales better |
 | **Docker containerization** | Consistent environment, easy CI/CD |
 | **Playlist order = lesson order** | AI does not decide course structure; order_index is set from YouTube playlist position and never changed |
-| **Gemini API (not Claude)** | LLM used only for per-video transcript summarization |
+| **Gemini API (with Groq phasing)** | Gemini generates per-video summaries (with metadata/title fallback); Groq groups playlists into phases |
 | **Minimal UI first** | No gamification, animations, or decorative elements until core functionality is working |

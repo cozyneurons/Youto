@@ -145,10 +145,12 @@ backend/
 │   │   ├── cors_middleware.py       # CORS headers
 │   │   └── error_handler.py         # Global error handling
 │   │
-│   ├── tasks/                       # Celery async tasks
-│   │   ├── extract_video.py         # Extract video data from playlist (async)
-│   │   ├── generate_summaries.py    # Generate per-video summaries via Gemini (async)
-│   │   └── send_notifications.py    # Send emails (async)
+│   ├── tasks/                       # BackgroundTasks & cron recovery tasks
+│   │   ├── check_overdue.py         # Check overdue course deadlines
+│   │   ├── extract_video.py         # Extract video captions & metadata (async)
+│   │   ├── generate_summaries.py    # Generate per-video summaries via Gemini (legacy helper)
+│   │   ├── retry_extractions.py     # Recover stalled/failed extractions via cron endpoint
+│   │   └── send_notifications.py    # Send notification emails (async)
 │   │
 │   ├── utils/
 │   │   ├── validators.py            # Form/data validators
@@ -294,10 +296,11 @@ Services:
    → Get video list in playlist order
    → For each video: title, duration, thumbnail, video_url
 
-2. For each video (async via Celery):
-   llm_service.generate_summary(transcript)
-   → Gemini API: "Summarize this video transcript"
-   → Response: plain text summary
+2. For each video (async via FastAPI BackgroundTasks):
+   extract_video_task(video_id, lesson_id)
+   → Fetch captions via youtube-transcript-api / yt-dlp (cookies optional)
+   → Fallback to YouTube metadata / title if captions are unavailable
+   → On-demand summary via llm_service.generate_summary() (Gemini fallback chain)
 
 3. database.create_course() + create_lessons()
    → Lessons stored with order_index matching playlist position
@@ -386,7 +389,7 @@ Local Storage (Frontend):
 ├─ User preferences
 └─ Temporary form data
 
-Oracle Cloud VM Storage (20GB):
+AWS EC2 EBS Storage (20GB gp3, ap-southeast-2):
 ├─ PostgreSQL data files
 ├─ Redis snapshot (RDB)
 ├─ Application logs

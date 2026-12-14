@@ -11,7 +11,15 @@ from app.services.auth_service import (
     verify_token,
 )
 from app.services.email_service import send_welcome_email
-from app.schemas.user import UserCreate, UserLogin, UserResponse, TokenResponse, GoogleOAuthRequest, RefreshRequest, RefreshTokenResponse
+from app.schemas.user import (
+    UserCreate,
+    UserLogin,
+    UserResponse,
+    TokenResponse,
+    GoogleOAuthRequest,
+    RefreshRequest,
+    RefreshTokenResponse,
+)
 from app.models.user import User
 from app.models.user_stats import UserStats
 from app.middleware.auth_middleware import get_current_user
@@ -60,7 +68,12 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
     )
 
 
-from app.services.redis_service import revoke_refresh_token, is_refresh_token_revoked, RedisUnavailableError
+from app.services.redis_service import (
+    revoke_refresh_token,
+    is_refresh_token_revoked,
+    RedisUnavailableError,
+)
+
 
 @router.post("/refresh", response_model=RefreshTokenResponse)
 def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
@@ -77,7 +90,9 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 
     try:
         if is_refresh_token_revoked(jti):
-            raise HTTPException(status_code=401, detail="Refresh token has already been consumed or revoked")
+            raise HTTPException(
+                status_code=401, detail="Refresh token has already been consumed or revoked"
+            )
     except RedisUnavailableError:
         raise HTTPException(status_code=503, detail="Service unavailable for token validation")
 
@@ -91,6 +106,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 
     # Mark the old refresh token as consumed
     from app.config import settings
+
     revoke_refresh_token(jti, ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     return RefreshTokenResponse(
@@ -102,13 +118,13 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 @router.post("/google-oauth", response_model=TokenResponse)
 def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
     """Google OAuth sign-in/up."""
-    from google.oauth2 import id_token
-    from google.auth.transport import requests
     import uuid
     from app.config import settings
-    
+
     if not settings.GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=500, detail="GOOGLE_CLIENT_ID is not configured on the backend")
+        raise HTTPException(
+            status_code=500, detail="GOOGLE_CLIENT_ID is not configured on the backend"
+        )
 
     import httpx
 
@@ -119,10 +135,9 @@ def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
         with httpx.Client() as client:
             # 1. Verify audience and email_verified via tokeninfo
             tokeninfo_resp = client.get(
-                "https://oauth2.googleapis.com/tokeninfo",
-                params={"access_token": token}
+                "https://oauth2.googleapis.com/tokeninfo", params={"access_token": token}
             )
-            
+
             # Google's tokeninfo endpoint is technically for debugging, but is the only way to check access_token audience.
             # We don't hard-reject on transient 5xx errors from Google, but we do reject on 400/401 (invalid token).
             if tokeninfo_resp.status_code == 200:
@@ -136,29 +151,29 @@ def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
             # 2. Get profile information via userinfo
             response = client.get(
                 "https://www.googleapis.com/oauth2/v3/userinfo",
-                headers={"Authorization": f"Bearer {token}"}
+                headers={"Authorization": f"Bearer {token}"},
             )
-        
+
         if response.status_code != 200:
             raise HTTPException(status_code=401, detail="Failed to fetch user profile")
-            
+
         user_info = response.json()
         email = user_info.get("email")
         if not email:
             raise HTTPException(status_code=400, detail="Google token missing email")
-            
+
         name = user_info.get("name")
         picture = user_info.get("picture")
 
         user = db.query(User).filter(User.email == email).first()
-        
+
         if not user:
             # Auto-signup
             user = User(
                 email=email,
                 password_hash=hash_password(str(uuid.uuid4())),
                 name=name or email.split("@")[0],
-                avatar_url=picture
+                avatar_url=picture,
             )
             db.add(user)
             db.flush()
@@ -166,7 +181,7 @@ def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
             db.commit()
             db.refresh(user)
             send_welcome_email(user.email, user.name or "")
-            
+
         return TokenResponse(
             access_token=create_access_token({"sub": str(user.id)}),
             refresh_token=create_refresh_token({"sub": str(user.id)}),
@@ -180,6 +195,7 @@ def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
     except Exception as e:
         print(f"Unexpected error in google_oauth: {e}")
         import traceback
+
         traceback.print_exc()
         raise HTTPException(status_code=500, detail="Internal Server Error")
 

@@ -1,6 +1,6 @@
-import { create } from 'zustand';
-import type { CourseProgress } from '../types';
-import { progressService } from '../services/progressService';
+import { create } from "zustand";
+import type { CourseProgress } from "../types";
+import { progressService } from "../services/progressService";
 
 interface ProgressState {
   // keyed by lesson_id
@@ -30,22 +30,23 @@ export const useProgressStore = create<ProgressState>((set) => ({
 
   markComplete: async (lessonId) => {
     await progressService.markComplete(lessonId);
-    set(state => ({
+    set((state) => ({
       completedLessons: { ...state.completedLessons, [lessonId]: true },
       courseProgress: state.courseProgress
         ? {
             ...state.courseProgress,
             completed: state.courseProgress.completed + 1,
-            percentage: Math.round(
-              ((state.courseProgress.completed + 1) / state.courseProgress.total) * 100 * 10,
-            ) / 10,
+            percentage:
+              Math.round(
+                ((state.courseProgress.completed + 1) / state.courseProgress.total) * 100 * 10
+              ) / 10,
           }
         : null,
     }));
   },
 
   setCompleted: (lessonId, value) => {
-    set(state => ({
+    set((state) => ({
       completedLessons: { ...state.completedLessons, [lessonId]: value },
     }));
   },

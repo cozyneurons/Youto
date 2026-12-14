@@ -1,34 +1,30 @@
-import { useNavigate } from 'react-router-dom';
-import type { Lesson } from '../../types';
-import { useScrollReveal } from '../../hooks/useScrollReveal';
-import { formatDuration, extractVideoId } from '../../utils/formatters';
+import { useNavigate } from "react-router-dom";
+import type { Lesson } from "../../types";
+import { useScrollReveal } from "../../hooks/useScrollReveal";
+import { formatDuration, extractVideoId } from "../../utils/formatters";
 
 interface Props {
   lesson: Lesson;
   courseId: number;
   completed: boolean;
   isActive?: boolean;
-  side: 'left' | 'right';
+  side: "left" | "right";
 }
 
 export default function VideoNode({ lesson, courseId, completed, isActive, side }: Props) {
   const navigate = useNavigate();
   const { ref, isVisible } = useScrollReveal();
   const videoId = extractVideoId(lesson.video_url);
-  const thumbnail = videoId
-    ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`
-    : null;
-
-
+  const thumbnail = videoId ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg` : null;
 
   return (
     <div
       ref={ref}
-      className={`video-node ${side} ${isVisible ? 'visible' : ''} ${completed ? 'completed' : ''} ${isActive ? 'active' : ''}`}
+      className={`video-node ${side} ${isVisible ? "visible" : ""} ${completed ? "completed" : ""} ${isActive ? "active" : ""}`}
       onClick={() => navigate(`/course/${courseId}/lesson/${lesson.id}`)}
       role="button"
       tabIndex={0}
-      onKeyDown={e => e.key === 'Enter' && navigate(`/course/${courseId}/lesson/${lesson.id}`)}
+      onKeyDown={(e) => e.key === "Enter" && navigate(`/course/${courseId}/lesson/${lesson.id}`)}
     >
       {/* Always-visible label */}
       <div className="node-label">
@@ -41,7 +37,14 @@ export default function VideoNode({ lesson, courseId, completed, isActive, side 
       {/* The glowing dot */}
       <div className="node-dot">
         {completed ? (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+          >
             <polyline points="20 6 9 17 4 12" />
           </svg>
         ) : (

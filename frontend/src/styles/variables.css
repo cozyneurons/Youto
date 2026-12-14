@@ -32,14 +32,14 @@
   --success: #a9e76c; /* green */
   --danger: #ff9fca; /* pink */
   --warning: #ffd84d; /* yellow */
-  
+
   /* Shorthand for the dark ink colour used in borders and text */
   --ink: #171717;
 
   /* ── Typography ──
      Space Grotesk for headings / body, DM Mono for labels / code */
-  --font-sans: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'DM Mono', 'JetBrains Mono', 'Fira Code', monospace;
+  --font-sans: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "DM Mono", "JetBrains Mono", "Fira Code", monospace;
 
   /* ── Border radius scale ── */
   --radius-sm: 8px;

@@ -57,25 +57,26 @@ def get_activity(
 ):
     from sqlalchemy import func
     from app.models.progress import Progress
-    from datetime import date, timedelta, datetime, timezone
-    
+    from datetime import timedelta, datetime, timezone
+
     # Normalize completion_date to UTC calendar date to avoid timezone shift inconsistencies near midnight
-    utc_date_expr = func.date(func.timezone('UTC', Progress.completion_date))
-    
+    utc_date_expr = func.date(func.timezone("UTC", Progress.completion_date))
+
     # Query daily completion counts for the user
     daily_counts = (
-        db.query(
-            utc_date_expr.label("comp_date"),
-            func.count(Progress.id).label("count")
+        db.query(utc_date_expr.label("comp_date"), func.count(Progress.id).label("count"))
+        .filter(
+            Progress.user_id == current_user.id,
+            Progress.completed == True,
+            Progress.completion_date.isnot(None),
         )
-        .filter(Progress.user_id == current_user.id, Progress.completed == True, Progress.completion_date.isnot(None))
         .group_by(utc_date_expr)
         .order_by(utc_date_expr.desc())
         .all()
     )
 
     heatmap = {str(row.comp_date): row.count for row in daily_counts}
-    
+
     # Calculate streaks safely (handle if DB returns string or date object)
     def parse_date(val):
         if isinstance(val, str):
@@ -84,14 +85,14 @@ def get_activity(
 
     parsed_dates = [parse_date(row.comp_date) for row in daily_counts]
     sorted_dates = sorted(parsed_dates, reverse=True)
-    
+
     current_streak = 0
     longest_streak = 0
-    
+
     # Enforce explicit UTC timezone to align with database timestamps
     today = datetime.now(timezone.utc).date()
     yesterday = today - timedelta(days=1)
-    
+
     # Calculate current streak
     if sorted_dates:
         if sorted_dates[0] == today or sorted_dates[0] == yesterday:
@@ -103,7 +104,7 @@ def get_activity(
                     expected_date -= timedelta(days=1)
                 else:
                     break
-                    
+
     # Calculate longest streak
     if sorted_dates:
         temp_longest = 1
@@ -118,9 +119,5 @@ def get_activity(
             expected_date = d - timedelta(days=1)
         if temp_longest > longest_streak:
             longest_streak = temp_longest
-            
-    return {
-        "heatmap": heatmap,
-        "current_streak": current_streak,
-        "longest_streak": longest_streak
-    }
+
+    return {"heatmap": heatmap, "current_streak": current_streak, "longest_streak": longest_streak}

@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
-import Navbar from '../components/common/Navbar';
-import CourseGrid from '../components/dashboard/CourseGrid';
-import Loading from '../components/common/Loading';
-import { useCourseStore } from '../store/courseStore';
-import { Link } from 'react-router-dom';
+import { useEffect } from "react";
+import Navbar from "../components/common/Navbar";
+import CourseGrid from "../components/dashboard/CourseGrid";
+import Loading from "../components/common/Loading";
+import { useCourseStore } from "../store/courseStore";
+import { Link } from "react-router-dom";
 
 export default function DashboardPage() {
   const { courses, isLoading, fetchCourses } = useCourseStore();

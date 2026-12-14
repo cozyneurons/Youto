@@ -1,41 +1,51 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Navbar from '../components/common/Navbar';
-import { recommendationService, type Recommendation } from '../services/recommendationService';
-import { uploadService } from '../services/uploadService';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import Navbar from "../components/common/Navbar";
+import { recommendationService, type Recommendation } from "../services/recommendationService";
+import { uploadService } from "../services/uploadService";
 
-const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
 const TOPIC_SUGGESTIONS = [
-  'Python', 'JavaScript', 'React', 'Machine Learning', 'Data Science',
-  'Web Development', 'Rust', 'Go', 'Docker', 'Kubernetes', 'SQL', 'Deep Learning',
+  "Python",
+  "JavaScript",
+  "React",
+  "Machine Learning",
+  "Data Science",
+  "Web Development",
+  "Rust",
+  "Go",
+  "Docker",
+  "Kubernetes",
+  "SQL",
+  "Deep Learning",
 ];
 
 export default function DiscoverPage() {
-  const [topic, setTopic] = useState('');
-  const [level, setLevel] = useState('Beginner');
+  const [topic, setTopic] = useState("");
+  const [level, setLevel] = useState("Beginner");
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
-  const [error, setError] = useState('');
-  const [url, setUrl] = useState('');
+  const [error, setError] = useState("");
+  const [url, setUrl] = useState("");
   const navigate = useNavigate();
 
   const isBusy = busyAction !== null;
-  const isLoading = busyAction === 'search';
-  const isImporting = busyAction === 'import_rec';
-  const isImportingUrl = busyAction === 'import_url';
+  const isLoading = busyAction === "search";
+  const isImporting = busyAction === "import_rec";
+  const isImportingUrl = busyAction === "import_url";
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isBusy || !topic.trim()) return;
-    setBusyAction('search');
-    setError('');
+    setBusyAction("search");
+    setError("");
     setRecommendation(null);
     try {
       const rec = await recommendationService.getRecommendation(topic.trim(), level);
       setRecommendation(rec);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not fetch a recommendation. Please try again.');
+      setError(err.response?.data?.detail || "Could not fetch a recommendation. Please try again.");
     } finally {
       setBusyAction(null);
     }
@@ -43,12 +53,15 @@ export default function DiscoverPage() {
 
   const handleImport = async () => {
     if (isBusy || !recommendation?.playlist_url) return;
-    setBusyAction('import_rec');
+    setBusyAction("import_rec");
     try {
       const course = await uploadService.extractPlaylist(recommendation.playlist_url);
       navigate(`/course/${course.id}`);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to import this playlist. Try pasting the URL directly.');
+      setError(
+        err.response?.data?.detail ||
+          "Failed to import this playlist. Try pasting the URL directly."
+      );
     } finally {
       setBusyAction(null);
     }
@@ -57,39 +70,43 @@ export default function DiscoverPage() {
   const handleImportUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isBusy || !url.trim()) return;
-    setError('');
+    setError("");
 
     try {
       const parsedUrl = new URL(url.trim());
-      const hostname = parsedUrl.hostname.replace(/^www\./, '');
-      const validHostnames = ['youtube.com', 'youtu.be'];
+      const hostname = parsedUrl.hostname.replace(/^www\./, "");
+      const validHostnames = ["youtube.com", "youtu.be"];
       if (!validHostnames.includes(hostname)) {
-        throw new Error('Invalid host');
+        throw new Error("Invalid host");
       }
-      const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
-      const isShortVideo = hostname === 'youtu.be' && pathParts.length === 1;
+      const pathParts = parsedUrl.pathname.split("/").filter(Boolean);
+      const isShortVideo = hostname === "youtu.be" && pathParts.length === 1;
       const isWatchVideo =
-        hostname === 'youtube.com' &&
-        parsedUrl.pathname === '/watch' &&
-        Boolean(parsedUrl.searchParams.get('v'));
+        hostname === "youtube.com" &&
+        parsedUrl.pathname === "/watch" &&
+        Boolean(parsedUrl.searchParams.get("v"));
       const isPlaylist =
-        hostname === 'youtube.com' &&
-        parsedUrl.pathname === '/playlist' &&
-        Boolean(parsedUrl.searchParams.get('list'));
+        hostname === "youtube.com" &&
+        parsedUrl.pathname === "/playlist" &&
+        Boolean(parsedUrl.searchParams.get("list"));
       if (!isShortVideo && !isWatchVideo && !isPlaylist) {
-        throw new Error('Invalid path');
+        throw new Error("Invalid path");
       }
     } catch {
-      setError('Please enter a valid YouTube playlist or video URL');
+      setError("Please enter a valid YouTube playlist or video URL");
       return;
     }
 
-    setBusyAction('import_url');
+    setBusyAction("import_url");
     try {
       const course = await uploadService.extractPlaylist(url.trim());
       navigate(`/course/${course.id}`);
     } catch (err: any) {
-      setError(err.response?.data?.detail || err.message || 'Failed to extract playlist. Try a different URL.');
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          "Failed to extract playlist. Try a different URL."
+      );
     } finally {
       setBusyAction(null);
     }
@@ -99,9 +116,15 @@ export default function DiscoverPage() {
     <div className="page">
       <Navbar />
       <main className="container discover-main">
-
-
-        <h1 style={{ textAlign: 'center', fontSize: '2.5rem', fontWeight: 800, marginBottom: '32px', color: 'var(--ink)' }}>
+        <h1
+          style={{
+            textAlign: "center",
+            fontSize: "2.5rem",
+            fontWeight: 800,
+            marginBottom: "32px",
+            color: "var(--ink)",
+          }}
+        >
           Discover the best course
         </h1>
 
@@ -109,39 +132,47 @@ export default function DiscoverPage() {
         <form id="discover-form" onSubmit={handleSearch} className="discover-form">
           <div className="discover-form-row">
             <div className="field-group" style={{ flex: 1 }}>
-              <label className="field-label" htmlFor="discover-topic">Topic</label>
+              <label className="field-label" htmlFor="discover-topic">
+                Topic
+              </label>
               <input
                 id="discover-topic"
                 type="text"
                 className="field-input"
                 value={topic}
-                onChange={e => setTopic(e.target.value)}
+                onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g. DSA Graph, Operating System"
                 required
                 disabled={isBusy}
               />
             </div>
             <div className="field-group">
-              <label className="field-label" htmlFor="discover-level">Level</label>
+              <label className="field-label" htmlFor="discover-level">
+                Level
+              </label>
               <select
                 id="discover-level"
                 className="field-input"
                 value={level}
-                onChange={e => setLevel(e.target.value)}
+                onChange={(e) => setLevel(e.target.value)}
                 disabled={isBusy}
               >
-                {LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+                {LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
           {/* Topic suggestions */}
           <div className="topic-chips">
-            {TOPIC_SUGGESTIONS.map(t => (
+            {TOPIC_SUGGESTIONS.map((t) => (
               <button
                 key={t}
                 type="button"
-                className={`chip ${topic === t ? 'chip-active' : ''}`}
+                className={`chip ${topic === t ? "chip-active" : ""}`}
                 onClick={() => setTopic(t)}
                 disabled={isBusy}
               >
@@ -157,30 +188,43 @@ export default function DiscoverPage() {
             disabled={isBusy || !topic.trim()}
           >
             {isLoading ? (
-              <><span className="spinner-sm" /> Searching for the best courses…</>
+              <>
+                <span className="spinner-sm" /> Searching for the best courses…
+              </>
             ) : (
-              'Find Best Course'
+              "Find Best Course"
             )}
           </button>
         </form>
 
-        {(!recommendation && !isBusy) && (
+        {!recommendation && !isBusy && (
           <>
-            <div style={{ textAlign: 'center', margin: '32px 0', color: 'var(--text-muted)', fontWeight: 500, fontSize: '0.9rem', letterSpacing: '0.05em' }}>
+            <div
+              style={{
+                textAlign: "center",
+                margin: "32px 0",
+                color: "var(--text-muted)",
+                fontWeight: 500,
+                fontSize: "0.9rem",
+                letterSpacing: "0.05em",
+              }}
+            >
               — OR —
             </div>
 
             {/* Direct URL Import Form */}
             <form onSubmit={handleImportUrl} className="discover-form" style={{ marginTop: 0 }}>
               <div className="field-group">
-                <label className="field-label" htmlFor="playlist-url">Have a YouTube Playlist URL?</label>
-                <div style={{ display: 'flex', gap: '12px' }}>
+                <label className="field-label" htmlFor="playlist-url">
+                  Have a YouTube Playlist URL?
+                </label>
+                <div style={{ display: "flex", gap: "12px" }}>
                   <input
                     id="playlist-url"
                     type="url"
                     className="field-input"
                     value={url}
-                    onChange={e => setUrl(e.target.value)}
+                    onChange={(e) => setUrl(e.target.value)}
                     placeholder="https://www.youtube.com/playlist?list=..."
                     disabled={isBusy}
                     style={{ flex: 1 }}
@@ -189,9 +233,9 @@ export default function DiscoverPage() {
                     type="submit"
                     className="btn btn-secondary"
                     disabled={isBusy || !url}
-                    style={{ whiteSpace: 'nowrap' }}
+                    style={{ whiteSpace: "nowrap" }}
                   >
-                    {isImportingUrl ? 'Importing…' : 'Import →'}
+                    {isImportingUrl ? "Importing…" : "Import →"}
                   </button>
                 </div>
               </div>
@@ -210,15 +254,19 @@ export default function DiscoverPage() {
             aria-live="polite"
           >
             <span className="spinner-md" aria-hidden="true" />
-            <span className="ml-3 text-[var(--text-muted)] animate-pulse">Analyzing community sentiment...</span>
+            <span className="ml-3 text-[var(--text-muted)] animate-pulse">
+              Analyzing community sentiment...
+            </span>
           </div>
         )}
 
         {/* Result */}
         {recommendation && !isLoading && (
           <div className="recommendation-card">
-            <div className={`recommendation-badge ${recommendation._no_gemini ? 'recommendation-badge-fallback' : ''}`}>
-              {recommendation._no_gemini ? 'Top YouTube Result' : 'AI Recommendation'}
+            <div
+              className={`recommendation-badge ${recommendation._no_gemini ? "recommendation-badge-fallback" : ""}`}
+            >
+              {recommendation._no_gemini ? "Top YouTube Result" : "AI Recommendation"}
             </div>
 
             <div className="recommendation-body">
@@ -237,7 +285,10 @@ export default function DiscoverPage() {
                   <p className="recommendation-justification">{recommendation.justification}</p>
                 )}
                 {recommendation._no_gemini && (
-                  <p className="no-gemini-notice">Add a <code>GEMINI_API_KEY</code> to get AI-powered reasoning that cross-references community votes.</p>
+                  <p className="no-gemini-notice">
+                    Add a <code>GEMINI_API_KEY</code> to get AI-powered reasoning that
+                    cross-references community votes.
+                  </p>
                 )}
 
                 {recommendation.reddit_signals && recommendation.reddit_signals.length > 0 && (
@@ -251,9 +302,7 @@ export default function DiscoverPage() {
                   </div>
                 )}
 
-                {recommendation._cached && (
-                  <span className="cache-badge">Cached result</span>
-                )}
+                {recommendation._cached && <span className="cache-badge">Cached result</span>}
 
                 <div className="recommendation-actions">
                   <button
@@ -262,7 +311,13 @@ export default function DiscoverPage() {
                     onClick={handleImport}
                     disabled={isBusy}
                   >
-                    {isImporting ? <><span className="spinner-sm" /> Importing…</> : 'Import as Course'}
+                    {isImporting ? (
+                      <>
+                        <span className="spinner-sm" /> Importing…
+                      </>
+                    ) : (
+                      "Import as Course"
+                    )}
                   </button>
                   <a
                     href={recommendation.playlist_url}
@@ -281,7 +336,7 @@ export default function DiscoverPage() {
               <div className="alternatives">
                 <h3 className="alternatives-title">Other Options Found</h3>
                 <div className="alternatives-grid">
-                  {recommendation._youtube_options.slice(0, 3).map(opt => (
+                  {recommendation._youtube_options.slice(0, 3).map((opt) => (
                     <a
                       key={opt.playlist_id}
                       href={opt.playlist_url}

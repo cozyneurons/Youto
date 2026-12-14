@@ -5,7 +5,7 @@ export function isValidYouTubeUrl(url: string): boolean {
     /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[\w-]+/,
     /https?:\/\/youtu\.be\/[\w-]+/,
   ];
-  return patterns.some(p => p.test(url));
+  return patterns.some((p) => p.test(url));
 }
 
 export function isValidEmail(email: string): boolean {

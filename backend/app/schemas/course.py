@@ -1,7 +1,7 @@
 from __future__ import annotations
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime, date
-from typing import List, TYPE_CHECKING
+from typing import List
 
 
 class CourseCreate(BaseModel):
@@ -42,4 +42,5 @@ class CourseDetailResponse(CourseResponse):
 
 # Avoid circular import — resolve after LessonResponse is defined
 from app.schemas.lesson import LessonResponse  # noqa: E402
+
 CourseDetailResponse.model_rebuild()

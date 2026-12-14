@@ -1,4 +1,4 @@
-export default function Loading({ text = 'Loading…' }: { text?: string }) {
+export default function Loading({ text = "Loading…" }: { text?: string }) {
   return (
     <div className="loading-screen">
       <div className="spinner" />

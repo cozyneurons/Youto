@@ -1,4 +1,4 @@
-import { extractVideoId } from '../utils/formatters';
+import { extractVideoId } from "../utils/formatters";
 
 export function useVideoPlayer(videoUrl: string | null) {
   const videoId = extractVideoId(videoUrl);

@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
 interface UIState {
   isLoading: boolean;
@@ -13,7 +13,7 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
   isLoading: false,
   error: null,
-  currentPage: '',
+  currentPage: "",
 
   setLoading: (v) => set({ isLoading: v }),
   setError: (msg) => set({ error: msg }),
