@@ -50,7 +50,7 @@ pytest tests/ -v
 
 ### Frontend
 ```bash
-cd frontend
+cd ../frontend
 npm run lint
 npm run format:check
 npx tsc --noEmit

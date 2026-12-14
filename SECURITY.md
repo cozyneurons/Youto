@@ -18,6 +18,6 @@ Please include:
 ## Security & Secret Hygiene Rules
 
 - **No hardcoded credentials**: Never commit `.env` files, API keys (`GEMINI_API_KEY`, `YOUTUBE_API_KEY`, `GROQ_API_KEY`), JWT `SECRET_KEY`, SSH keys (`.pem`), YouTube `cookies.txt`, or default database passwords in code or `docker-compose*.yml`.
-- **Credential rotation**: If a secret is ever exposed in git history or logs, revoke/rotate it immediately on the provider and update the server `.env` before resolving the alert.
+- **Credential rotation**: If a secret is ever exposed in git history or logs, revoke/rotate it immediately on the provider, update the server `.env`, and recreate the affected containers (`docker compose -f docker-compose.prod.yml up -d --force-recreate`) so Compose injects the new environment variables before resolving the alert.
 - **Database & Redis isolation**: PostgreSQL and Redis must remain bound to the internal Docker network in production and never exposed publicly.
 - **CI Security Scanning**: Container images built on `main` are scanned with Trivy (`CRITICAL,HIGH`) in `.github/workflows/build-and-deploy.yml`.

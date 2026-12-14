@@ -43,15 +43,15 @@ GitHub Actions Workflow (.github/workflows/build-and-deploy.yml):
 5. Push to GitHub Container Registry (ghcr.io/cozyneurons/youto)
 6. Scan images with Trivy (CRITICAL, HIGH)
 7. SSH into AWS EC2 (ap-southeast-2)
-8. Execute deploy script:
+8. Execute deploy script (`set -e` — aborts on error, no auto-rollback):
    - docker compose pull
    - docker compose up -d --remove-orphans
    - Run Alembic migrations (alembic upgrade head)
-   - Smoke test https://api.youto.app/api/health
+   - Prune dangling images; separate smoke test checks https://api.youto.app/api/health
 
 AWS EC2 (t3.small, ap-southeast-2):
 - Docker container pulls backend image
-- Restarts FastAPI service behind Nginx + Certbot HTTPS
+- Recreates/restarts FastAPI service behind Nginx + Certbot HTTPS
 - Database migrations applied
 - API ready at https://api.youto.app
 
@@ -62,8 +62,8 @@ Frontend (Vercel / Netlify):
 
 Result:
 ✅ Both frontend + backend live within 5 minutes
-✅ Zero downtime deployment
-✅ Automatic rollback on error
+⚠️ Brief backend restart during `docker compose up -d` container recreate
+⚠️ No automatic rollback on migration or health-check failure (workflow exits 1; manual rollback to a previous `:<commit-sha>` tag / `alembic downgrade` is required)
 ```
 
 ---
