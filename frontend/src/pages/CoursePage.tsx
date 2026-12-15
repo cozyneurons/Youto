@@ -36,16 +36,19 @@ export default function CoursePage() {
   const isImporting = course?.id === courseId && course.import_status === "processing";
   // The course id whose playlist import this page saw in progress (FE-6).
   const importingCourseId = useRef<number | null>(null);
+  const [importTimedOut, setImportTimedOut] = useState(false);
 
   // While the playlist import runs, re-fetch until the course is ready (or the import fails:
   // the placeholder course is deleted, so the fetch 404s and the error screen shows).
   useEffect(() => {
     if (!isImporting) return;
     importingCourseId.current = courseId;
+    setImportTimedOut(false);
     const startedAt = Date.now();
     const timer = window.setInterval(() => {
       if (Date.now() - startedAt > IMPORT_TIMEOUT_MS) {
         window.clearInterval(timer);
+        setImportTimedOut(true);
         return;
       }
       fetchCourse(courseId);
@@ -228,6 +231,19 @@ export default function CoursePage() {
     }
   };
 
+  if (!Number.isFinite(courseId))
+    return (
+      <>
+        <Navbar />
+        <div className="error-screen">
+          <p>Course not found.</p>
+          <Link to="/dashboard" className="btn btn-primary btn-sm">
+            Back to Dashboard
+          </Link>
+        </div>
+      </>
+    );
+
   // Until this course's fetch starts, the store may still hold the previously viewed one.
   if (isLoading || (course && course.id !== courseId))
     return (
@@ -406,7 +422,9 @@ export default function CoursePage() {
 
         {isImporting ? (
           <p className="empty-state" role="status">
-            Importing playlist… this page updates automatically.
+            {importTimedOut
+              ? "This import is taking longer than expected. Reload the page to check again."
+              : "Importing playlist… this page updates automatically."}
           </p>
         ) : lessons.length > 0 ? (
           <PathGraph

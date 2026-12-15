@@ -66,6 +66,16 @@ describe("CoursePage", () => {
     expect(screen.getByRole("link", { name: "Back to Dashboard" })).toBeInTheDocument();
   });
 
+  it("shows not found for a non-numeric course id instead of loading forever", async () => {
+    useCourseStore.setState({ currentCourse: course(1, { title: "Old course" }) });
+
+    renderAt("/course/abc");
+    await flush();
+
+    expect(screen.getByText("Course not found.")).toBeInTheDocument();
+    expect(screen.queryByText("Old course")).not.toBeInTheDocument();
+  });
+
   it("shows import progress and refreshes until the course is ready", async () => {
     vi.useFakeTimers();
     const getCourse = vi

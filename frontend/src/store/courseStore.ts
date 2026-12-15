@@ -55,6 +55,9 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       set({ currentCourse: course, lessons: course.lessons ?? [] });
     } catch (e: any) {
       if (req !== courseSeq) return;
+      // A transient error (e.g. a 502 during a deploy) while re-fetching the course already
+      // on screen, such as during import polling, must not wipe it: keep it and retry later.
+      if (isAlreadyLoaded && e.response?.status !== 404) return;
       // Never keep showing the previous course under this course's URL (FE-5).
       set({
         currentCourse: null,

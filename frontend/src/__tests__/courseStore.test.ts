@@ -58,4 +58,19 @@ describe("courseStore.fetchCourse", () => {
 
     expect(useCourseStore.getState().currentCourse?.id).toBe(2);
   });
+
+  it("keeps the course on screen when a re-fetch fails with a transient error", async () => {
+    useCourseStore.setState({ currentCourse: course(7), lessons: [] });
+    const badGateway = new AxiosError("Bad gateway", "ERR_BAD_RESPONSE", undefined, null, {
+      status: 502,
+      data: {},
+    } as AxiosResponse);
+    vi.spyOn(courseService, "getCourse").mockRejectedValue(badGateway);
+
+    await useCourseStore.getState().fetchCourse(7);
+
+    const state = useCourseStore.getState();
+    expect(state.currentCourse?.id).toBe(7);
+    expect(state.isLoading).toBe(false);
+  });
 });
