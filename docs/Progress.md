@@ -60,3 +60,7 @@
 ## 8. Auth: Enforce Access-Token Type on Protected Routes (Dec 2026)
 - **Issue**: `get_current_user` accepted any JWT signed with `SECRET_KEY`, so 30-day refresh tokens and WebSocket tickets worked as access tokens. A non-numeric `sub` raised a 500.
 - **Fix**: `backend/app/middleware/auth_middleware.py` now requires `type == "access"` and a numeric `sub`, returning 401 otherwise. Regression tests added in `backend/tests/test_auth.py`.
+
+## 9. Auth: Course and Lesson Access Control (Dec 2026)
+- **Issue**: Course and lesson read routes (`/api/courses/{id}`, `/api/playlists/{id}`, `/api/lessons/...`, including `generate-summary`) only checked that the caller was logged in, so any user could read any course and spend LLM quota on it. `POST /api/courses/{id}/share` also let non-owners mint invite links.
+- **Fix**: New `backend/app/services/course_access.py` allows the course creator or a friend who joined via a share link, and returns 404 otherwise. Only the creator can create share links (403 for joined friends). Regression tests in `backend/tests/test_course_access.py`.

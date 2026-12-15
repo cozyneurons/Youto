@@ -12,6 +12,7 @@ from app.models.progress import Progress
 from app.models.user import User
 from app.schemas.course import CourseCreate, CourseUpdate, CourseDetailResponse, CourseResponse
 from app.schemas.course_share import CourseShareResponse, FriendProgress
+from app.services.course_access import get_accessible_course
 from app.services.database import get_db
 
 router = APIRouter()
@@ -45,10 +46,7 @@ def get_course(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    course = db.query(Course).filter(Course.id == course_id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
-    return course
+    return get_accessible_course(db, course_id, current_user)
 
 
 @router.post("/", response_model=CourseResponse)
@@ -110,9 +108,10 @@ def share_course(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    course = db.query(Course).filter(Course.id == course_id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
+    # Only the course creator may mint invite links for it.
+    course = get_accessible_course(db, course_id, current_user)
+    if course.created_by != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the course creator can invite friends.")
 
     # Limit to 5 friends: count how many shares already exist for this course + owner where friend_id is NOT null
     active_shares = (
@@ -212,6 +211,8 @@ def get_course_friends(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    get_accessible_course(db, course_id, current_user)
+
     # Find all users sharing this course with the current user
     # Either current user is owner and they have a friend, or current user is the friend and they have an owner.
     # Additionally, we can also link all friends of the owner if requested, but for now we'll do direct relationships.
