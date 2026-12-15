@@ -82,7 +82,7 @@ Run what CI (`.github/workflows/test.yml`) runs for every side you touched:
 - Conventional Commits: `type(scope): imperative summary`, e.g. `fix(auth): reject refresh tokens on access routes`.
 - Small, focused PRs. Fill in `.github/PULL_REQUEST_TEMPLATE.md` honestly, leaving unchecked anything you didn't run.
 - When behaviour, APIs, env vars or ops change, update `README.md` / `docs/` and add a dated entry to `docs/Progress.md`.
-- Merging to `main` triggers `build-and-deploy.yml` (tests → GHCR image → EC2 deploy → health check), so treat merges as releases.
+- Merging to `main` triggers `build-and-deploy.yml` (tests → build → Trivy gate → GHCR push → migrate → EC2 deploy → health check with auto-rollback), so treat merges as releases. Roll back by running that workflow manually with an earlier commit SHA as `image_tag`.
 
 ## Gotchas
 - Dev compose hardcodes Postgres `postgres/postgres`. Root `.env` `POSTGRES_*` values only apply to `docker-compose.prod.yml`.

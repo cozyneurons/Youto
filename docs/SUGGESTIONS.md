@@ -39,7 +39,7 @@ This document captures prioritized improvements identified during the SDLC audit
    - `app/` was formatted once; CI and `make format-check` now run `ruff format --check app tests`.
 
 7. **Tighten CI security & coverage gates after triaging baselines**
-   - **Trivy**: Switch `exit-code: '0'` to `'1'` in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) once base-image CRITICAL/HIGH CVEs are resolved.
+   - **Trivy**: done for CRITICAL (Dec 2026): the backend image is scanned before push and fixable CRITICALs fail the build; all findings go to code scanning. Next: fix the fixable HIGHs (`python-multipart` 0.0.9→0.0.18, `protobuf`, `jaraco.context`, glibc/zstd base packages) and add HIGH to the gate.
    - **Dependency audits**: Remove `continue-on-error: true` on `pip-audit` and `npm audit` in [`.github/workflows/test.yml`](../.github/workflows/test.yml) after resolving existing advisories (`npm audit fix` in `frontend/`).
    - **Coverage gate**: done (Dec 2026). CI runs pytest with `--cov-fail-under=65` (baseline was 68%). Raise it as coverage grows.
    - **Dependabot PR triage**: Initial Dependabot PRs opened on `0193397` (including `passlib-1.9.6`, `jsdom-31.2.0`, `oxlint-1.97.0`, etc.) failed `backend-checks` because they branched before `test_youtube_service.py` was formatted (`83fd8e4`), before `passlib` was removed (`e9b2f94`), and before `build-and-deploy.yml` `secrets` guard was fixed (`e9b2f94`). Close `passlib` PRs and rebase/recreate remaining Dependabot PRs on `main` (`@dependabot rebase`).

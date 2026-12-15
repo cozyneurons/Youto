@@ -36,7 +36,8 @@ services:
 
   # ── Backend ───────────────────────────────────────────────────────────────
   backend:
-    image: ghcr.io/cozyneurons/youto/backend:latest
+    # BACKEND_TAG (a commit SHA) is set in .env by the deploy job; latest is only a fallback.
+    image: ghcr.io/cozyneurons/youto/backend:${BACKEND_TAG:-latest}
     container_name: youto-backend
     ports:
       - "8000:8000"

@@ -3,6 +3,12 @@ name: Build & Deploy
 on:
   push:
     branches: [main]
+  # Rollback: redeploy an image that is already in GHCR, without rebuilding.
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Backend image tag to deploy (a full commit SHA from an earlier build)"
+        required: true
 
 env:
   REGISTRY: ghcr.io
@@ -11,18 +17,59 @@ env:
 jobs:
   # ── Test & Quality Gates (reuses test.yml) ─────────────────────────────────
   test:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/test.yml
 
-  # ── Build & Push ───────────────────────────────────────────────────────────
+  # ── Build, Scan, then Push ─────────────────────────────────────────────────
   build:
     needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      security-events: write
+    env:
+      BACKEND_IMAGE: ghcr.io/cozyneurons/youto/backend
 
     steps:
       - uses: actions/checkout@v4
+
+      # Build into the local Docker daemon only; nothing is pushed until the scan passes.
+      - name: Build backend image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          load: true
+          push: false
+          tags: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+
+      # ── Security Scan (Trivy) ────────────────────────────────────────────────
+      - name: Trivy report (SARIF, all severities)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          format: 'sarif'
+          output: 'trivy-backend.sarif'
+          exit-code: '0'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+
+      - name: Upload Trivy results to code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: 'trivy-backend.sarif'
+          category: 'trivy-backend'
+
+      - name: Trivy gate (fail on fixable CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL'
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -31,55 +78,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build & push backend image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./backend
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/backend:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/backend:${{ github.sha }}
-
-      - name: Build & push frontend image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./frontend
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/frontend:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/frontend:${{ github.sha }}
-
-      # ── Security Scan (Trivy) ────────────────────────────────────────────────
-      - name: Scan backend image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/backend:${{ github.sha }}
-          format: 'table'
-          exit-code: '0'
-          ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
-
-      - name: Scan frontend image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/frontend:${{ github.sha }}
-          format: 'table'
-          exit-code: '0'
-          ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+      - name: Push backend image
+        run: |
+          docker tag "$BACKEND_IMAGE:$GITHUB_SHA" "$BACKEND_IMAGE:latest"
+          docker push "$BACKEND_IMAGE:$GITHUB_SHA"
+          docker push "$BACKEND_IMAGE:latest"
 
   # ── Deploy ─────────────────────────────────────────────────────────────────
   deploy:
     needs: build
+    # Runs after a successful build, or on its own for a manual rollback.
+    if: >-
+      !cancelled() && (needs.build.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
     runs-on: ubuntu-latest
+    environment: production
+    # One deploy at a time, in order; a newer one waits instead of racing.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: read
@@ -96,6 +113,23 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "AWS_HOST secret not set — skipping EC2 deploy"
           fi
+
+      - name: Resolve image tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+            echo "rollback=true" >> "$GITHUB_OUTPUT"
+          else
+            tag="$GITHUB_SHA"
+            echo "rollback=false" >> "$GITHUB_OUTPUT"
+          fi
+          if ! [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "image_tag must be a full 40-character commit SHA" && exit 1
+          fi
+          echo "value=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Checkout compose file
         if: steps.check_secrets.outputs.enabled == 'true'
@@ -119,52 +153,74 @@ jobs:
           script: |
             set -e
             cd /home/ubuntu/youto
+            TAG="${{ steps.tag.outputs.value }}"
+            ROLLBACK="${{ steps.tag.outputs.rollback }}"
 
             # Ship the repo's compose file so the server can't drift from it.
             # Validate before replacing, so a bad file never takes down the stack.
             echo "${{ steps.compose.outputs.b64 }}" | base64 -d > docker-compose.prod.yml.new
-            docker compose -f docker-compose.prod.yml.new config --quiet
+            BACKEND_TAG="$TAG" docker compose -f docker-compose.prod.yml.new config --quiet
             mv docker-compose.prod.yml.new docker-compose.prod.yml
             COMPOSE="docker compose -f docker-compose.prod.yml"
 
-            # Log into GHCR so docker can pull images
+            # Remember the image running now (by ID, since :latest is about to move)
+            # so a failed health check can roll back to it.
+            PREV_ID=$(docker inspect -f '{{.Image}}' youto-backend 2>/dev/null || true)
+
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-            # Pull latest images
+            # Pin the image by commit SHA. Kept in .env so manual compose commands
+            # on the server use the same image.
+            set_tag() {
+              sed -i '/^BACKEND_TAG=/d' .env
+              echo "BACKEND_TAG=$1" >> .env
+            }
+            set_tag "$TAG"
             $COMPOSE pull
 
-            # Recreate services whose image or config changed
+            # Migrate with the new image BEFORE swapping containers. Skipped on a
+            # manual rollback: older code can't upgrade to a newer head. Downgrade
+            # by hand first if the rollback crosses a migration.
+            if [ "$ROLLBACK" != true ]; then
+              $COMPOSE run --rm backend alembic upgrade head
+            fi
+
             $COMPOSE up -d --remove-orphans
 
-            # Run DB migrations
-            $COMPOSE exec -T backend alembic upgrade head
+            health() {
+              # A plain loop, because curl --retry doesn't retry the "empty reply"
+              # docker-proxy returns while uvicorn is still starting.
+              for i in $(seq 1 20); do
+                if curl --fail --silent --max-time 3 http://localhost:8000/api/health; then
+                  return 0
+                fi
+                sleep 3
+              done
+              return 1
+            }
 
-            # Wait up to 60s for the backend on the host port; fail with logs if it never answers.
-            # A plain loop, because curl --retry doesn't retry the "empty reply" that
-            # docker-proxy returns while uvicorn is still starting.
-            healthy=false
-            for i in $(seq 1 20); do
-              if curl --fail --silent --max-time 3 http://localhost:8000/api/health; then
-                healthy=true
-                break
-              fi
-              sleep 3
-            done
-            if [ "$healthy" != true ]; then
+            if ! health; then
+              echo "Backend $TAG is unhealthy"
               $COMPOSE ps
               $COMPOSE logs --tail 50 backend
+              if [ -n "$PREV_ID" ]; then
+                echo "Rolling back to the previous image $PREV_ID"
+                docker tag "$PREV_ID" ghcr.io/cozyneurons/youto/backend:previous
+                set_tag previous
+                $COMPOSE up -d backend
+                health || echo "The previous image is unhealthy too"
+              fi
               exit 1
             fi
 
+            echo "Deployed backend:$TAG"
             docker image prune -f
 
       # ── Deployment Smoke Test ──────────────────────────────────────────────
       - name: Smoke test — health check
         if: steps.check_secrets.outputs.enabled == 'true'
         run: |
-          echo "Waiting 15s for containers to stabilise..."
-          sleep 15
-          curl --fail --retry 5 --retry-delay 5 --retry-connrefused \
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors \
             https://api.youto.app/api/health \
             && echo "✅ HTTPS Health check passed" \
             || (echo "❌ Health check failed" && exit 1)
