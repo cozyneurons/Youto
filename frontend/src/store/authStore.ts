@@ -18,6 +18,9 @@ interface AuthState {
   hydrate: () => void;
 }
 
+/** How long sign-out waits for the server to revoke the refresh token. */
+export const LOGOUT_REVOKE_TIMEOUT_MS = 1500;
+
 // Every successful sign-in must store the tokens: the API client reads them from localStorage.
 function persistSession(set: (partial: Partial<AuthState>) => void, data: AuthTokens) {
   ls.setToken(data.access_token);
@@ -76,9 +79,19 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: async () => {
     // Read the refresh token before clearing storage so the server can revoke it.
-    authService.logout(ls.getRefreshToken()).catch(() => {});
+    const refreshToken = ls.getRefreshToken();
     ls.clear();
     set({ user: null, token: null, isAuthenticated: false });
+    // Give the revocation request a moment to complete before the caller navigates away
+    // (a page unload can abort it), but never block sign-out on a slow server.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      authService.logout(refreshToken).catch(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
   },
 
   setUser: (user) => {

@@ -4,6 +4,7 @@ import LeetcodeHeatmap from "../components/profile/LeetcodeHeatmap";
 import Loading from "../components/common/Loading";
 import { useAuthStore } from "../store/authStore";
 import api from "../services/api";
+import { redirectToLogin } from "../utils/navigation";
 
 export default function ProfilePage() {
   const { user, setUser } = useAuthStore();
@@ -88,9 +89,10 @@ export default function ProfilePage() {
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => {
-                useAuthStore.getState().logout();
-                window.location.href = "/login";
+              onClick={async () => {
+                // Wait (bounded) for the revocation request so the reload can't abort it.
+                await useAuthStore.getState().logout();
+                redirectToLogin();
               }}
             >
               Sign out
