@@ -75,14 +75,25 @@ def invalidate_cache(key: str) -> None:
         logger.debug("Redis DELETE error: %s", exc)
 
 
-def revoke_refresh_token(jti: str, ttl_days: int = 30) -> None:
-    # TTL should ideally match the remaining life of the token, but a fixed upper bound is safe.
-    ttl_seconds = ttl_days * 24 * 60 * 60
-    _set(f"revoked_token:{jti}", "1", ttl_seconds)
-
-
 class RedisUnavailableError(Exception):
     pass
+
+
+def revoke_refresh_token(jti: str, ttl_days: int = 30) -> None:
+    """Mark a refresh token's ``jti`` as revoked.
+
+    Unlike cache writes this must not fail silently: a caller that believes a token
+    was revoked when it wasn't (e.g. logout) would leave it usable.
+    """
+    # TTL should ideally match the remaining life of the token, but a fixed upper bound is safe.
+    ttl_seconds = ttl_days * 24 * 60 * 60
+    if not _redis:
+        raise RedisUnavailableError("Redis is not configured or unavailable")
+    try:
+        _redis.setex(f"revoked_token:{jti}", ttl_seconds, "1")
+    except Exception as exc:
+        logger.error("Redis error revoking refresh token: %s", exc)
+        raise RedisUnavailableError("Redis encountered an error") from exc
 
 
 def is_refresh_token_revoked(jti: str) -> bool:

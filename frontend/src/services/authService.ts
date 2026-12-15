@@ -17,8 +17,9 @@ export const authService = {
     return data;
   },
 
-  logout: async (): Promise<void> => {
-    await api.post("/api/auth/logout");
+  logout: async (refreshToken: string | null): Promise<void> => {
+    if (!refreshToken) return;
+    await api.post("/api/auth/logout", { refresh_token: refreshToken });
   },
 
   getMe: async (): Promise<User> => {

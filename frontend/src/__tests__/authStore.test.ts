@@ -53,8 +53,9 @@ describe("useAuthStore", () => {
   });
 
   it("clears state and localStorage on logout", async () => {
-    vi.spyOn(authService, "logout").mockResolvedValue(undefined as never);
+    const logoutSpy = vi.spyOn(authService, "logout").mockResolvedValue(undefined as never);
     ls.setToken("access-abc");
+    ls.setRefreshToken("refresh-xyz");
     ls.setUser(sampleUser);
     useAuthStore.setState({ user: sampleUser, token: "access-abc", isAuthenticated: true });
 
@@ -64,5 +65,8 @@ describe("useAuthStore", () => {
     expect(state.isAuthenticated).toBe(false);
     expect(state.user).toBeNull();
     expect(ls.getToken()).toBeNull();
+    expect(ls.getRefreshToken()).toBeNull();
+    // The refresh token is sent for server-side revocation before storage is cleared.
+    expect(logoutSpy).toHaveBeenCalledWith("refresh-xyz");
   });
 });

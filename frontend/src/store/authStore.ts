@@ -87,7 +87,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: async () => {
-    authService.logout().catch(() => {});
+    // Read the refresh token before clearing storage so the server can revoke it.
+    authService.logout(ls.getRefreshToken()).catch(() => {});
     ls.clear();
     set({ user: null, token: null, isAuthenticated: false });
   },

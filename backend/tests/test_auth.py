@@ -99,3 +99,59 @@ def test_malformed_tokens_rejected(client, test_user, claims):
     payload = {**claims, "exp": datetime.now(timezone.utc) + timedelta(minutes=5)}
     token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     assert _me(client, token).status_code == 401
+
+
+# ── Logout revokes the refresh token ─────────────────────────────────────────
+
+
+@pytest.fixture()
+def fake_revocation_store(monkeypatch):
+    """In-memory stand-in for the Redis revocation list used by the auth routes."""
+    revoked: set[str] = set()
+    monkeypatch.setattr(
+        "app.routes.auth.revoke_refresh_token", lambda jti, ttl_days=30: revoked.add(jti)
+    )
+    monkeypatch.setattr("app.routes.auth.is_refresh_token_revoked", lambda jti: jti in revoked)
+    return revoked
+
+
+def test_logout_revokes_refresh_token(client, test_user, fake_revocation_store):
+    refresh = create_refresh_token({"sub": str(test_user.id)})
+
+    resp = client.post("/api/auth/logout", json={"refresh_token": refresh})
+    assert resp.status_code == 200
+    assert len(fake_revocation_store) == 1
+
+    reuse = client.post("/api/auth/refresh", json={"refresh_token": refresh})
+    assert reuse.status_code == 401
+
+
+def test_logout_works_without_access_token(client, test_user, fake_revocation_store):
+    """An expired access token must not stop the user from revoking their session."""
+    refresh = create_refresh_token({"sub": str(test_user.id)})
+    resp = client.post("/api/auth/logout", json={"refresh_token": refresh})
+    assert resp.status_code == 200
+
+
+@pytest.mark.parametrize("body", [None, {}, {"refresh_token": "not-a-jwt"}])
+def test_logout_without_usable_refresh_token_is_noop(client, fake_revocation_store, body):
+    resp = client.post("/api/auth/logout", json=body)
+    assert resp.status_code == 200
+    assert fake_revocation_store == set()
+
+
+def test_logout_ignores_access_token_in_body(client, test_user, fake_revocation_store):
+    access = create_access_token({"sub": str(test_user.id)})
+    assert client.post("/api/auth/logout", json={"refresh_token": access}).status_code == 200
+    assert fake_revocation_store == set()
+
+
+def test_logout_reports_503_when_revocation_store_down(client, test_user, monkeypatch):
+    from app.services.redis_service import RedisUnavailableError
+
+    def boom(jti, ttl_days=30):
+        raise RedisUnavailableError("down")
+
+    monkeypatch.setattr("app.routes.auth.revoke_refresh_token", boom)
+    refresh = create_refresh_token({"sub": str(test_user.id)})
+    assert client.post("/api/auth/logout", json={"refresh_token": refresh}).status_code == 503
