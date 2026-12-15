@@ -111,7 +111,7 @@ jobs:
 
       - name: Deploy to EC2 via SSH
         if: steps.check_secrets.outputs.enabled == 'true'
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.AWS_HOST }}
           username: ${{ secrets.AWS_USER }}
