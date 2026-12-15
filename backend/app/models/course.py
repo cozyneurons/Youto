@@ -14,6 +14,8 @@ class Course(Base):
     thumbnail_url = Column(String)
     total_duration = Column(Integer)  # seconds
     deadline = Column(Date)
+    # "processing" while a playlist import runs in the background, then "ready".
+    import_status = Column(String, nullable=False, default="ready", server_default="ready")
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

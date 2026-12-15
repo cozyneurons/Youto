@@ -1,7 +1,6 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from app.config import settings
-from app.models.base import Base
 
 engine = create_engine(
     settings.DATABASE_URL,
@@ -21,8 +20,3 @@ def get_db():
     finally:
         db.close()
 
-
-def create_tables():
-    """Create all tables defined in the ORM models. Called at app startup."""
-    import app.models  # noqa: F401 — ensures models are registered on Base.metadata
-    Base.metadata.create_all(bind=engine)

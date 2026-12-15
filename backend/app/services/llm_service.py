@@ -73,21 +73,16 @@ def generate_summary(
         return ""
 
     try:
-        return _call_gemini(prompt)
+        return call_gemini(prompt)
     except Exception as exc:
         logger.error("Gemini summary generation failed: %s", exc)
         return ""
 
 
-def _call_gemini(prompt: str) -> str:
+def call_gemini(prompt: str) -> str:
     """Internal wrapper around the Gemini generative model API with model fallback."""
     import google.generativeai as genai  # noqa: F811
-    candidate_models = [
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash",
-        "gemini-flash-latest",
-        "gemini-3.5-flash",
-    ]
+    candidate_models = list(settings.GEMINI_MODELS)
     last_err = None
     for model_name in candidate_models:
         try:
@@ -154,7 +149,7 @@ The array must have exactly one object for every video provided, in the exact sa
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
             json={
-                "model": "llama-3.1-8b-instant",
+                "model": settings.GROQ_MODEL,
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.2
             },

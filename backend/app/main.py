@@ -1,20 +1,11 @@
-from contextlib import asynccontextmanager
-
 from fastapi import BackgroundTasks, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.middleware.cron_auth import require_cron_secret
 from app.middleware.error_handler import add_error_handlers
-from app.services.database import create_tables
 
-# Import all models so SQLAlchemy registers them before create_all
+# Import all models so SQLAlchemy relationships resolve (schema is managed by Alembic)
 import app.models  # noqa: F401
-
-
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    create_tables()
-    yield
 
 
 app = FastAPI(
@@ -23,7 +14,6 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
-    lifespan=lifespan,
 )
 
 # ── CORS ────────────────────────────────────────────────────────────────────

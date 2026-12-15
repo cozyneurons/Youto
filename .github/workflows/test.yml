@@ -43,7 +43,7 @@ jobs:
           ruff check app tests
           ruff format --check tests
 
-      - name: Verify Alembic heads & run pytest
+      - name: Verify Alembic migrations & run pytest
         working-directory: backend
         env:
           DATABASE_URL: postgresql://postgres@localhost:5432/youto_test
@@ -51,7 +51,10 @@ jobs:
           APP_ENV: test
           REDIS_URL: redis://localhost:6379
         run: |
-          alembic heads
+          # Single head, a fresh DB builds from migrations, and models match them.
+          test "$(alembic heads | wc -l)" -eq 1
+          alembic upgrade head
+          alembic check
           pytest tests/ -v --tb=short --cov=app --cov-report=term-missing
 
       - name: Audit Python dependencies (advisory)

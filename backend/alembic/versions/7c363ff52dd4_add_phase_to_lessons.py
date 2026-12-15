@@ -1,7 +1,7 @@
 """add_phase_to_lessons
 
 Revision ID: 7c363ff52dd4
-Revises: 
+Revises: 0000_baseline
 Create Date: 2026-07-17 08:02:12.449157
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '7c363ff52dd4'
-down_revision: Union[str, None] = None
+down_revision: Union[str, None] = '0000_baseline'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

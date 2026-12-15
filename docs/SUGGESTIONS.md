@@ -44,7 +44,7 @@ This document captures prioritized improvements identified during the SDLC audit
    - **Dependency audits**: Remove `continue-on-error: true` on `pip-audit` and `npm audit` in [`.github/workflows/test.yml`](../.github/workflows/test.yml) after resolving existing advisories (`npm audit fix` in `frontend/`).
    - **Coverage gate**: Add `--cov-fail-under=70` to `pytest` in CI once test coverage reaches baseline.
    - **Dependabot PR triage**: Initial Dependabot PRs opened on `0193397` (including `passlib-1.9.6`, `jsdom-31.2.0`, `oxlint-1.97.0`, etc.) failed `backend-checks` because they branched before `test_youtube_service.py` was formatted (`83fd8e4`), before `passlib` was removed (`e9b2f94`), and before `build-and-deploy.yml` `secrets` guard was fixed (`e9b2f94`). Close `passlib` PRs and rebase/recreate remaining Dependabot PRs on `main` (`@dependabot rebase`).
-   - **Alembic baseline migration**: `7c363ff52dd4` (`ALTER TABLE lessons ADD COLUMN phase`) assumes base tables were already created by `create_tables()`, so `alembic upgrade head` cannot run from a completely empty DB yet (CI checks `alembic heads` + `pytest`). Add an initial baseline migration if you want greenfield `alembic upgrade head` support.
+   - **Alembic baseline migration**: done (Dec 2026). `0000_baseline` creates the original schema, so `alembic upgrade head` works on an empty DB; CI runs `alembic upgrade head` + `alembic check`.
 
 8. **Expand test coverage (Backend WebSockets + Frontend E2E)**
    - Add WebSocket room tests (`backend/app/routes/ws.py`), unit tests for `llm_service.py`'s Gemini model fallback chain, and Playwright E2E smoke tests covering login, playlist import, and summary generation.

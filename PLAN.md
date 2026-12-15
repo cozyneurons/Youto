@@ -14,24 +14,25 @@ Each item = one small PR with a regression test where applicable.
 - [x] **Logout does nothing:** revoke the refresh token's `jti` on `/api/auth/logout` (the client sends its refresh token).
 
 ## P1: Correctness
-- [ ] `PUT /api/notes/{lesson_id}` with an unknown lesson raises an FK error → 500. Return 404.
-- [ ] `POST /api/playlists/extract` runs yt-dlp + Groq synchronously in the request and can block for minutes. Return a pending course quickly and move the work to a background task.
-- [ ] Playlist extract errors return `detail=f"Could not extract playlist: {exc}"`, which leaks internals. Log the full error and return a generic message.
-- [ ] `signup` / `google_oauth` send SMTP email inline. Move it to `BackgroundTasks`.
+- [x] `PUT /api/notes/{lesson_id}` with an unknown lesson raises an FK error → 500. Return 404.
+- [x] `POST /api/playlists/extract` runs yt-dlp + Groq synchronously in the request and can block for minutes. Return a pending course quickly and move the work to a background task.
+- [x] Playlist extract errors return `detail=f"Could not extract playlist: {exc}"`, which leaks internals. Log the full error and return a generic message.
+- [x] `signup` / `google_oauth` send SMTP email inline. Move it to `BackgroundTasks`.
 - [x] `google_oauth` uses `print`/`traceback`. Switch to `logger`.
-- [ ] `/api/progress/user/{user_id}/course/{course_id}` ignores `user_id`. Remove the param, or authorize it as a sharing view.
-- [ ] Startup `create_all` + Alembic both manage schema. Add a baseline migration and drop `create_tables()` from the lifespan.
-- [ ] Gemini model drift: `recommendation_service.py` hardcodes `gemini-3.1-flash-lite` while `llm_service.py` uses a fallback list. Centralize model names in `config.py`.
+- [x] `/api/progress/user/{user_id}/course/{course_id}` ignores `user_id`. Remove the param, or authorize it as a sharing view.
+- [x] Startup `create_all` + Alembic both manage schema. Add a baseline migration and drop `create_tables()` from the lifespan.
+- [x] Gemini model drift: `recommendation_service.py` hardcodes `gemini-3.1-flash-lite` while `llm_service.py` uses a fallback list. Centralize model names in `config.py`.
 
-- [ ] WebSocket endpoint takes its session from `Depends(get_db)` and queries it, so each open socket pins a pooled DB connection for its whole life. The pool is 3+5, so ~8 open course pages hang the API. Open a short-lived session for the user check and close it before `manager.connect`.
-- [ ] `POST /api/progress/lesson/{id}/complete` is `async def` but runs sync SQLAlchemy queries, blocking the event loop. Make it `def` (and broadcast via `anyio.from_thread`) or move DB work to a threadpool.
-- [ ] `POST /api/progress/watch-time` with an unknown `lesson_id` → FK error → 500, and `time_spent`/`watched_percentage` accept negatives and >100. Return 404 and add `Field` bounds.
-- [ ] `/api/auth/refresh` checks then revokes the `jti` in two steps, so two concurrent requests with one refresh token both succeed. Use an atomic Redis `SET NX`.
+- [x] WebSocket endpoint takes its session from `Depends(get_db)` and queries it, so each open socket pins a pooled DB connection for its whole life. The pool is 3+5, so ~8 open course pages hang the API. Open a short-lived session for the user check and close it before `manager.connect`.
+- [x] `POST /api/progress/lesson/{id}/complete` is `async def` but runs sync SQLAlchemy queries, blocking the event loop. Make it `def` (and broadcast via `anyio.from_thread`) or move DB work to a threadpool.
+- [x] `POST /api/progress/watch-time` with an unknown `lesson_id` → FK error → 500, and `time_spent`/`watched_percentage` accept negatives and >100. Return 404 and add `Field` bounds.
+- [x] `/api/auth/refresh` checks then revokes the `jti` in two steps, so two concurrent requests with one refresh token both succeed. Use an atomic Redis `SET NX`.
+- [ ] Follow-up: a playlist import that dies with the process leaves its course stuck in `import_status="processing"`. Have `/api/cron/retry-extractions` delete or retry courses stuck for >30 min.
 
 ## P2: Pipeline / SDLC
 - [ ] CI formats only `tests/`: `ruff format --check tests` in `test.yml` and the Makefile. Run `ruff format app` once, then check `app tests`.
 - [ ] `test.yml` runs on both `push` (non-main) and `pull_request`, so every PR runs twice. Use `pull_request` + `push: main` only, and add `concurrency` with cancel-in-progress.
-- [ ] CI never applies migrations: tests use `create_all`, and the `alembic heads` step only prints (never fails on multiple heads). Run `alembic upgrade head` + `alembic check` against the CI Postgres before pytest.
+- [x] CI never applies migrations: tests use `create_all`, and the `alembic heads` step only prints (never fails on multiple heads). Run `alembic upgrade head` + `alembic check` against the CI Postgres before pytest.
 - [ ] Deploy job has no `concurrency` group or `environment`, so two quick merges can deploy at once or out of order.
 - [ ] Add a Redis service to the CI job (`REDIS_URL` is set but no Redis runs).
 - [ ] Branch protection on `main`: required checks `backend-checks` and `frontend-checks`, 1 review, linear history.

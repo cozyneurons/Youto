@@ -111,7 +111,14 @@ def fake_revocation_store(monkeypatch):
     monkeypatch.setattr(
         "app.routes.auth.revoke_refresh_token", lambda jti, ttl_days=30: revoked.add(jti)
     )
-    monkeypatch.setattr("app.routes.auth.is_refresh_token_revoked", lambda jti: jti in revoked)
+
+    def consume(jti, ttl_days=30):
+        if jti in revoked:
+            return False
+        revoked.add(jti)
+        return True
+
+    monkeypatch.setattr("app.routes.auth.consume_refresh_token", consume)
     return revoked
 
 
@@ -155,3 +162,39 @@ def test_logout_reports_503_when_revocation_store_down(client, test_user, monkey
     monkeypatch.setattr("app.routes.auth.revoke_refresh_token", boom)
     refresh = create_refresh_token({"sub": str(test_user.id)})
     assert client.post("/api/auth/logout", json={"refresh_token": refresh}).status_code == 503
+
+
+def test_refresh_token_is_single_use(client, test_user, fake_revocation_store):
+    refresh = create_refresh_token({"sub": str(test_user.id)})
+    first = client.post("/api/auth/refresh", json={"refresh_token": refresh})
+    assert first.status_code == 200
+    assert first.json()["refresh_token"] != refresh
+    second = client.post("/api/auth/refresh", json={"refresh_token": refresh})
+    assert second.status_code == 401
+
+
+def test_consume_refresh_token_uses_atomic_set_nx(monkeypatch):
+    from app.services import redis_service
+
+    calls = []
+
+    class FakeRedis:
+        def __init__(self):
+            self.keys = set()
+
+        def set(self, key, value, nx=False, ex=None):
+            calls.append((key, nx, ex))
+            if nx and key in self.keys:
+                return None
+            self.keys.add(key)
+            return True
+
+    monkeypatch.setattr(redis_service, "_redis", FakeRedis())
+    assert redis_service.consume_refresh_token("abc", ttl_days=1) is True
+    assert redis_service.consume_refresh_token("abc", ttl_days=1) is False
+    assert calls[0] == ("revoked_token:abc", True, 86400)
+
+
+def test_refresh_with_non_numeric_subject_is_401(client, fake_revocation_store):
+    token = create_refresh_token({"sub": "abc"})
+    assert client.post("/api/auth/refresh", json={"refresh_token": token}).status_code == 401
