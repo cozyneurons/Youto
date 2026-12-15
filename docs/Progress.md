@@ -115,3 +115,8 @@
 - **Pinned images**: `docker-compose.prod.yml` uses `backend:${BACKEND_TAG:-latest}`. The deploy writes `BACKEND_TAG=<commit sha>` into the server's `.env`, so manual compose commands use the deployed image.
 - **Order and safety**: deploys run one at a time (`deploy-production` concurrency, `production` environment). Migrations run with the new image before containers are swapped. If `localhost:8000/api/health` doesn't answer within 60s, the backend rolls back to the previously running image and the job fails.
 - **Rollback**: run Build & Deploy manually with `image_tag` set to an earlier commit SHA. It skips tests, build and migrations and deploys that image.
+
+## 19. Ops: CodeQL and Scheduled Jobs (Dec 2026)
+- **CodeQL**: `.github/workflows/codeql.yml` scans Python and JavaScript/TypeScript (`security-extended` queries) on PRs, on pushes to `main`, and weekly. Results appear under Security → Code scanning.
+- **Scheduled jobs**: `.github/workflows/scheduled-jobs.yml` calls `POST /api/cron/retry-extractions` every 6 hours and `POST /api/cron/check-overdue` daily at 01:00 UTC, with the `X-Cron-Secret` header. At 02:30 UTC it copies `scripts/backup_postgres.sh` to the server over SSH and runs it (7-day retention in `/home/ubuntu/youto/backups`). Each job can also be run by hand from the Actions tab.
+- **Ops**: add a `CRON_SECRET` repository secret with the same value as `CRON_SECRET` in the server's `.env`. The cron job fails with a clear error until it exists. Backups are still on the same host; copying them off-host (S3) is a follow-up.
