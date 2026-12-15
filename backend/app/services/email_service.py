@@ -7,6 +7,9 @@ from email.mime.multipart import MIMEMultipart
 from app.utils.logger import logger
 from app.config import settings
 
+# Bound every SMTP socket operation so a hung mail server cannot block the cron request.
+SMTP_TIMEOUT_SECONDS = 10
+
 
 def _redact_email(email: str) -> str:
     """Return a redacted email for safe logging, e.g. ***@***."""
@@ -31,7 +34,7 @@ def _send_email(to_email: str, subject: str, html_body: str) -> None:
     msg.attach(MIMEText(html_body, "html"))
 
     try:
-        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT)
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS)
         server.starttls()
         if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
             server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
