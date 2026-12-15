@@ -40,8 +40,16 @@ jobs:
             echo "::error::CRON_SECRET repository secret is not set (must match CRON_SECRET in the server's .env)"
             exit 1
           fi
-          curl --fail-with-body --silent --show-error --max-time 120 \
-            --retry 3 --retry-delay 10 --retry-all-errors \
+          if [ "$ENDPOINT" = check-overdue ]; then
+            # Not idempotent (it sends emails and creates notifications) and it runs
+            # synchronously, so never retry it: a timed-out attempt may still finish
+            # on the server. Give it time instead.
+            flags=(--max-time 300)
+          else
+            # retry-extractions only queues background work; a repeat has no user-visible effect.
+            flags=(--max-time 120 --retry 3 --retry-delay 10 --retry-all-errors)
+          fi
+          curl --fail-with-body --silent --show-error "${flags[@]}" \
             -X POST -H "X-Cron-Secret: $CRON_SECRET" \
             "https://api.youto.app/api/cron/$ENDPOINT"
 
