@@ -28,7 +28,12 @@ def test_course_progress_and_completion(auth_client, db_session, test_user, monk
     # Initial progress is 0/2 (0.0%)
     prog_before = auth_client.get(f"/api/progress/user/{test_user.id}/course/{course.id}")
     assert prog_before.status_code == 200
-    assert prog_before.json() == {"completed": 0, "total": 2, "percentage": 0.0}
+    assert prog_before.json() == {
+        "completed": 0,
+        "total": 2,
+        "percentage": 0.0,
+        "completed_lesson_ids": [],
+    }
 
     # Mark lesson 1 complete
     complete_resp = auth_client.post(f"/api/progress/lesson/{l1.id}/complete")
@@ -40,7 +45,47 @@ def test_course_progress_and_completion(auth_client, db_session, test_user, monk
     # Progress is now 1/2 (50.0%)
     prog_after = auth_client.get(f"/api/progress/user/{test_user.id}/course/{course.id}")
     assert prog_after.status_code == 200
-    assert prog_after.json() == {"completed": 1, "total": 2, "percentage": 50.0}
+    assert prog_after.json() == {
+        "completed": 1,
+        "total": 2,
+        "percentage": 50.0,
+        "completed_lesson_ids": [l1.id],
+    }
+
+
+def test_course_progress_lists_only_callers_completed_lessons(auth_client, db_session, test_user):
+    from app.models.progress import Progress
+    from app.models.user import User
+
+    other = User(email="other@example.com", password_hash="x", name="Other")
+    course = Course(title="Ids Course", created_by=test_user.id)
+    other_course = Course(title="Elsewhere", created_by=test_user.id)
+    db_session.add_all([other, course, other_course])
+    db_session.commit()
+    lessons = [
+        Lesson(course_id=course.id, title=f"L{i}", order_index=i, duration=60) for i in range(3)
+    ]
+    stray = Lesson(course_id=other_course.id, title="Stray", order_index=0, duration=60)
+    db_session.add_all([*lessons, stray])
+    db_session.commit()
+    l1, l2, l3 = lessons
+    db_session.add_all(
+        [
+            Progress(user_id=test_user.id, lesson_id=l3.id, completed=True),
+            Progress(user_id=test_user.id, lesson_id=l1.id, completed=True),
+            Progress(user_id=test_user.id, lesson_id=l2.id, completed=False),
+            Progress(user_id=other.id, lesson_id=l2.id, completed=True),
+            Progress(user_id=test_user.id, lesson_id=stray.id, completed=True),
+        ]
+    )
+    db_session.commit()
+
+    resp = auth_client.get(f"/api/progress/user/{test_user.id}/course/{course.id}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["completed_lesson_ids"] == sorted([l1.id, l3.id])
+    assert body["completed"] == 2
+    assert body["total"] == 3
 
 
 def test_watch_time_and_notes(auth_client, db_session, test_user):

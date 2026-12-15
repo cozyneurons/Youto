@@ -30,3 +30,6 @@ class CourseProgressResponse(BaseModel):
     completed: int
     total: int
     percentage: float
+    # The caller's completed lessons in this course, ascending. Added for the lesson
+    # checkmarks; older clients ignore it.
+    completed_lesson_ids: list[int] = []
