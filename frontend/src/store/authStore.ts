@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { AuthTokens, User } from "../types";
 import { authService } from "../services/authService";
 import { ls } from "../utils/localStorage";
+import { getErrorMessage } from "../utils/errors";
 
 interface AuthState {
   user: User | null;
@@ -58,7 +59,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       persistSession(set, await authService.signup(email, password, name));
     } catch (err: any) {
-      set({ error: err.response?.data?.detail || "Signup failed" });
+      set({ error: getErrorMessage(err, "Signup failed") });
       throw err;
     } finally {
       set({ isLoading: false });
@@ -70,7 +71,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       persistSession(set, await authService.loginWithGoogle(idToken));
     } catch (err: any) {
-      set({ error: err.response?.data?.detail || "Google Login failed" });
+      set({ error: getErrorMessage(err, "Google Login failed") });
       throw err;
     } finally {
       set({ isLoading: false });

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Course, Lesson } from "../types";
 import { courseService } from "../services/courseService";
+import { getErrorMessage } from "../utils/errors";
 
 interface CourseState {
   courses: Course[];
@@ -37,7 +38,7 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       const courses = await courseService.getCourses();
       set({ courses });
     } catch (e: any) {
-      set({ error: e.response?.data?.detail || "Failed to fetch courses" });
+      set({ error: getErrorMessage(e, "Failed to fetch courses") });
     } finally {
       set({ isLoading: false });
     }
@@ -61,7 +62,7 @@ export const useCourseStore = create<CourseState>((set, get) => ({
         error:
           e.response?.status === 404
             ? COURSE_NOT_FOUND_MESSAGE
-            : e.response?.data?.detail || "Failed to fetch course",
+            : getErrorMessage(e, "Failed to fetch course"),
       });
     } finally {
       if (req === courseSeq) set({ isLoading: false });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
+import { getErrorMessage } from "../../utils/errors";
 
 export default function LoginForm() {
   const [email, setEmail] = useState("");
@@ -18,7 +19,7 @@ export default function LoginForm() {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Login failed. Check your credentials.");
+      setError(getErrorMessage(err, "Login failed. Check your credentials."));
     }
   };
 

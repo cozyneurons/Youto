@@ -16,6 +16,7 @@ import { useCourseStore } from "../store/courseStore";
 import { useProgressStore } from "../store/progressStore";
 import { API_BASE_URL } from "../utils/constants";
 import { useAuthStore } from "../store/authStore";
+import { getErrorMessage } from "../utils/errors";
 
 export interface FriendProgress {
   user_id: number;
@@ -212,7 +213,7 @@ export default function CoursePage() {
       }
     } catch (e: any) {
       if (currentShareCourseId.current !== targetCourseId) return;
-      setShareMessage(e.response?.data?.detail || "Failed to share course.");
+      setShareMessage(getErrorMessage(e, "Failed to share course."));
     } finally {
       if (currentShareCourseId.current === targetCourseId) {
         setIsSharing(false);

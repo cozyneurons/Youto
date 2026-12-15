@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import { recommendationService, type Recommendation } from "../services/recommendationService";
 import { uploadService } from "../services/uploadService";
+import { getErrorMessage } from "../utils/errors";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
@@ -55,7 +56,7 @@ export default function DiscoverPage() {
       const rec = await recommendationService.getRecommendation(topic.trim(), level);
       setRecommendation(rec);
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Could not fetch a recommendation. Please try again.");
+      setError(getErrorMessage(err, "Could not fetch a recommendation. Please try again."));
     } finally {
       setBusyAction(null);
     }
@@ -72,8 +73,7 @@ export default function DiscoverPage() {
     } catch (err: any) {
       if (signal.aborted) return;
       setError(
-        err.response?.data?.detail ||
-          "Failed to import this playlist. Try pasting the URL directly."
+        getErrorMessage(err, "Failed to import this playlist. Try pasting the URL directly.")
       );
     } finally {
       if (!signal.aborted) setBusyAction(null);
@@ -119,9 +119,7 @@ export default function DiscoverPage() {
     } catch (err: any) {
       if (signal.aborted) return;
       setError(
-        err.response?.data?.detail ||
-          err.message ||
-          "Failed to extract playlist. Try a different URL."
+        getErrorMessage(err, err.message || "Failed to extract playlist. Try a different URL.")
       );
     } finally {
       if (!signal.aborted) setBusyAction(null);

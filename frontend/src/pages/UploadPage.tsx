@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import { uploadService } from "../services/uploadService";
 import { isValidYouTubeUrl } from "../utils/validators";
+import { getErrorMessage } from "../utils/errors";
 
 export default function UploadPage() {
   const [url, setUrl] = useState("");
@@ -46,9 +47,7 @@ export default function UploadPage() {
     } catch (err: any) {
       if (!isMounted.current) return;
       setError(
-        err.response?.data?.detail ||
-          err.message ||
-          "Failed to extract playlist. Try a different URL."
+        getErrorMessage(err, err.message || "Failed to extract playlist. Try a different URL.")
       );
     } finally {
       if (isMounted.current) setIsLoading(false);

@@ -1,3 +1,4 @@
+import { AxiosError, type AxiosResponse } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authService } from "../services/authService";
 import { LOGOUT_REVOKE_TIMEOUT_MS, useAuthStore } from "../store/authStore";
@@ -66,6 +67,19 @@ describe("useAuthStore", () => {
     expect(ls.getToken()).toBe("access-abc");
     expect(ls.getRefreshToken()).toBe("refresh-xyz");
     expect(ls.getUser()?.email).toBe("learner@youto.app");
+  });
+
+  it("stores FastAPI validation errors as readable text", async () => {
+    vi.spyOn(authService, "signup").mockRejectedValue(
+      new AxiosError("Unprocessable", "ERR_BAD_REQUEST", undefined, null, {
+        status: 422,
+        data: { detail: [{ loc: ["body", "email"], msg: "value is not a valid email" }] },
+      } as AxiosResponse)
+    );
+
+    await expect(useAuthStore.getState().signup("bad", "password123")).rejects.toBeTruthy();
+
+    expect(useAuthStore.getState().error).toBe("value is not a valid email");
   });
 
   it("clears state and localStorage on logout", async () => {

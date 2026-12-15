@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import api from "../services/api";
+import { getErrorMessage } from "../utils/errors";
 
 export default function JoinCoursePage() {
   const { token } = useParams<{ token: string }>();
@@ -23,8 +24,7 @@ export default function JoinCoursePage() {
         }
       } catch (err: any) {
         setError(
-          err.response?.data?.detail ||
-            "Failed to join course. The link might be invalid or expired."
+          getErrorMessage(err, "Failed to join course. The link might be invalid or expired.")
         );
       }
     };

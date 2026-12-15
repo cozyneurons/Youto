@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
+import { getErrorMessage } from "../../utils/errors";
 
 export default function SignupForm() {
   const [name, setName] = useState("");
@@ -23,7 +24,7 @@ export default function SignupForm() {
       await signup(email, password, name);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Sign up failed. Try again.");
+      setError(getErrorMessage(err, "Sign up failed. Try again."));
     }
   };
 

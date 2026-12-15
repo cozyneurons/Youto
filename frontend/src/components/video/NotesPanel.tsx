@@ -5,6 +5,7 @@ import { NOTES_AUTOSAVE_DELAY_MS } from "../../utils/constants";
 import { courseService } from "../../services/courseService";
 import RichTextEditor from "./RichTextEditor";
 import { renderRichTextWithTimestamps } from "../../utils/timestampParser";
+import { getErrorMessage } from "../../utils/errors";
 
 interface Props {
   lessonId: number;
@@ -129,7 +130,7 @@ export default function NotesPanel({ lessonId, summary: initialSummary }: Props)
       }
     } catch (err: any) {
       if (currentLessonId.current === targetLessonId) {
-        setGenerateError(err.response?.data?.detail || "Failed to generate summary.");
+        setGenerateError(getErrorMessage(err, "Failed to generate summary."));
       }
     } finally {
       if (currentLessonId.current === targetLessonId) {
