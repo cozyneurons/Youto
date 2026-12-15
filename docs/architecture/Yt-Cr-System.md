@@ -106,7 +106,7 @@ Frontend ←→ Backend Communication:
 | **PostgreSQL vs MongoDB** | Relational structure needed, better for joining data |
 | **Redis caching** | Speeds up Gemini responses (cache for 24h) |
 | **Separate frontend/backend** | Easier deployment, better separation of concerns |
-| **FastAPI BackgroundTasks + Recovery Endpoint** | Replaces Celery to eliminate dedicated worker overhead using in-process `BackgroundTasks` and PostgreSQL extraction status leases; `POST /api/cron/retry-extractions?token=<SECRET_KEY>` is implemented for recovery, though no scheduled caller is configured in repo/deployment yet (so retries are not automatically durable across process restarts until a cron caller is scheduled) |
+| **FastAPI BackgroundTasks + Recovery Endpoint** | Replaces Celery to eliminate dedicated worker overhead using in-process `BackgroundTasks` and PostgreSQL extraction status leases; `POST /api/cron/retry-extractions` (header `X-Cron-Secret`) is implemented for recovery, though no scheduled caller is configured in repo/deployment yet (so retries are not automatically durable across process restarts until a cron caller is scheduled) |
 | **JWT + Refresh tokens** | Stateless auth, scales better |
 | **Docker containerization** | Consistent environment, easy CI/CD |
 | **Playlist order = lesson order** | AI does not decide course structure; order_index is set from YouTube playlist position and never changed |

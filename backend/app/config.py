@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/youto"
     REDIS_URL: str = "redis://localhost:6379"
     SECRET_KEY: str = "changeme-in-production-use-a-long-random-string"
+    # Shared secret for /api/cron/* callers (X-Cron-Secret header). Empty disables cron.
+    CRON_SECRET: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30

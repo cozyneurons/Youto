@@ -7,9 +7,9 @@ This document captures prioritized improvements identified during the SDLC audit
 ## High Priority — Production Reliability & Security
 
 1. **Schedule a production caller for cron recovery endpoints**
-   - `POST /api/cron/retry-extractions?token=<SECRET_KEY>` and `POST /api/cron/check-overdue?token=<SECRET_KEY>` are implemented in [`backend/app/main.py`](../backend/app/main.py), but no active cron job or external scheduler is configured in the repository/deployment yet.
+   - `POST /api/cron/retry-extractions` and `POST /api/cron/check-overdue` (header `X-Cron-Secret: <CRON_SECRET>`) are implemented in [`backend/app/main.py`](../backend/app/main.py), but no active cron job or external scheduler is configured in the repository/deployment yet.
    - Until scheduled (via EC2 `crontab` or an external service like `cron-job.org`, see `devops.md`), failed/interrupted `BackgroundTasks` extractions are not retried automatically across container restarts.
-   - **Security hardening**: Prefer passing the cron secret via an HTTP header (e.g., `X-Cron-Secret`) instead of a `?token=` query parameter so secrets never appear in Nginx or proxy access logs.
+   - Example caller: `curl -fsS -X POST -H "X-Cron-Secret: $CRON_SECRET" https://api.youto.app/api/cron/retry-extractions`.
 
 2. **Enable GitHub Branch Protection on `main`**
    - In **GitHub → Settings → Branches**, add a branch protection rule for `main`:
