@@ -64,3 +64,8 @@
 ## 9. Auth: Course and Lesson Access Control (Dec 2026)
 - **Issue**: Course and lesson read routes (`/api/courses/{id}`, `/api/playlists/{id}`, `/api/lessons/...`, including `generate-summary`) only checked that the caller was logged in, so any user could read any course and spend LLM quota on it. `POST /api/courses/{id}/share` also let non-owners mint invite links.
 - **Fix**: New `backend/app/services/course_access.py` allows the course creator or a friend who joined via a share link, and returns 404 otherwise. Only the creator can create share links (403 for joined friends). Regression tests in `backend/tests/test_course_access.py`.
+
+## 10. Cron Endpoints: Dedicated Secret in a Header (Dec 2026)
+- **Issue**: `/api/cron/*` authenticated with `?token=<SECRET_KEY>`, which put the JWT signing key into proxy/access logs and let anyone holding it forge tokens.
+- **Fix**: New `CRON_SECRET` setting, sent as the `X-Cron-Secret` header and checked with `hmac.compare_digest` (`backend/app/middleware/cron_auth.py`). The `?token=` query and `SECRET_KEY` no longer work. When `CRON_SECRET` is unset the endpoints return 503. Tests in `backend/tests/test_playlists_and_cron.py`.
+- **Ops**: Set `CRON_SECRET` in the root `.env` on the EC2 host (read by `docker-compose.prod.yml`) before scheduling a cron caller.

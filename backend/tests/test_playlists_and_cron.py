@@ -14,19 +14,42 @@ def test_health_endpoint(client):
     assert resp.json() == {"status": "ok"}
 
 
-def test_cron_endpoints_reject_invalid_token(client):
-    r1 = client.post("/api/cron/check-overdue?token=wrong-token")
-    r2 = client.post("/api/cron/retry-extractions?token=wrong-token")
-    assert r1.status_code == 403
-    assert r2.status_code == 403
+CRON_PATHS = ["/api/cron/check-overdue", "/api/cron/retry-extractions"]
+CRON_SECRET = "test-cron-secret-0123456789abcdef"
 
 
-def test_cron_endpoints_accept_valid_token(client, monkeypatch):
+@pytest.fixture()
+def cron_secret(monkeypatch):
+    monkeypatch.setattr(settings, "CRON_SECRET", CRON_SECRET)
     monkeypatch.setattr("app.tasks.check_overdue.check_overdue_courses_task", lambda: None)
     monkeypatch.setattr("app.tasks.retry_extractions.retry_incomplete_extractions", lambda bg: 2)
+    return CRON_SECRET
 
-    r1 = client.post(f"/api/cron/check-overdue?token={settings.SECRET_KEY}")
-    r2 = client.post(f"/api/cron/retry-extractions?token={settings.SECRET_KEY}")
+
+def test_cron_endpoints_reject_wrong_or_missing_secret(client, cron_secret):
+    for path in CRON_PATHS:
+        assert client.post(path).status_code == 403
+        assert client.post(path, headers={"X-Cron-Secret": "wrong"}).status_code == 403
+
+
+def test_cron_endpoints_reject_jwt_signing_key(client, cron_secret):
+    """The JWT signing key must no longer work as a cron credential, in any position."""
+    for path in CRON_PATHS:
+        assert client.post(f"{path}?token={settings.SECRET_KEY}").status_code == 403
+        headers = {"X-Cron-Secret": settings.SECRET_KEY}
+        assert client.post(path, headers=headers).status_code == 403
+
+
+def test_cron_endpoints_disabled_without_secret(client, monkeypatch):
+    monkeypatch.setattr(settings, "CRON_SECRET", "")
+    for path in CRON_PATHS:
+        assert client.post(path, headers={"X-Cron-Secret": ""}).status_code == 503
+
+
+def test_cron_endpoints_accept_valid_secret(client, cron_secret):
+    headers = {"X-Cron-Secret": cron_secret}
+    r1 = client.post("/api/cron/check-overdue", headers=headers)
+    r2 = client.post("/api/cron/retry-extractions", headers=headers)
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert "2" in r2.json()["message"]

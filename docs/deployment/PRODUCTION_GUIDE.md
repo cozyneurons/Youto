@@ -122,6 +122,8 @@ CELERY_RESULT_BACKEND=redis://redis:6379/0
 # ── Auth ─────────────────────────────────────────────────────────────────────
 # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
 SECRET_KEY=GENERATE_A_RANDOM_64_CHAR_HEX_STRING
+# Separate secret for /api/cron/* (X-Cron-Secret header). Generate it the same way.
+CRON_SECRET=GENERATE_ANOTHER_RANDOM_64_CHAR_HEX_STRING
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 REFRESH_TOKEN_EXPIRE_DAYS=30
