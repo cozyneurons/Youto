@@ -25,6 +25,16 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    # A database built by the old ``create_all`` startup path has tables but no Alembic
+    # stamp. Running the baseline there would fail half-way with DuplicateTable, so stop
+    # early with instructions instead.
+    if sa.inspect(op.get_bind()).has_table("users"):
+        raise RuntimeError(
+            "Tables exist but the database has no Alembic stamp. Inspect the schema and run "
+            "'alembic stamp <revision>' for the last migration already applied, then retry "
+            "(see docs/deployment/PRODUCTION_GUIDE.md)."
+        )
+
     op.create_table(
         "users",
         sa.Column("id", sa.Integer(), nullable=False),
