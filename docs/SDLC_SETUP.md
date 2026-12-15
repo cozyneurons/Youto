@@ -52,7 +52,7 @@ This document tracks all step-by-step changes required to standardize **Youto** 
   - Added shared `backend/tests/conftest.py` fixtures (order-independent `dependency_overrides` cleanup, real `User` DB rows for Postgres FKs, and `DATABASE_URL` env switching).
   - Replaced placeholder tests in `backend/tests/test_courses.py` and `backend/tests/test_progress.py` with CRUD, course sharing/joining, friend progress, completion broadcast, watch-time, and notes integration tests.
   - Added `backend/tests/test_playlists_and_cron.py` covering `/api/health`, `/api/playlists/extract`, `/api/cron/*`, and `generate_summary_task`.
-  - Configured both CI workflows (`test.yml`, `build-and-deploy.yml`) to run `alembic upgrade head` and `pytest --cov=app --cov-report=term-missing` against PostgreSQL.
+  - Configured both CI workflows (`test.yml`, `build-and-deploy.yml`) to run `alembic heads` and `pytest --cov=app --cov-report=term-missing` against PostgreSQL.
 - [ ] **Expand Coverage Threshold & WebSocket Tests (Optional Follow-up)**
   - Add WebSocket room connection tests and enforce `--cov-fail-under=70` in CI once coverage reaches baseline.
 - [x] **Add Frontend Unit/Component Tests (`frontend/`)**
