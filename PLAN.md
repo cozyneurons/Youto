@@ -4,12 +4,13 @@ Priorities: **P0** security or data exposure · **P1** correctness or broken flo
 Each item = one small PR with a regression test where applicable.
 
 ## P0: Security
-- [ ] **Token type confusion:** `get_current_user` (`middleware/auth_middleware.py`) accepts any valid JWT, so a 30-day refresh token or a `ws_ticket` works as an access token. Require `type == "access"`. Also handle a non-numeric `sub` (currently `int()` → 500).
-- [ ] **IDOR on courses/lessons:** `GET /api/playlists/{id}`, `GET /api/lessons/course/{id}`, `GET /api/lessons/{id}`, `/summary` and `POST /{id}/generate-summary` don't check ownership or sharing, so any logged-in user can read any course. Add a shared `require_course_access()` dependency. Check `routes/courses.py` too.
+- [x] **Token type confusion:** (PR #23) `get_current_user` (`middleware/auth_middleware.py`) accepts any valid JWT, so a 30-day refresh token or a `ws_ticket` works as an access token. Require `type == "access"`. Also handle a non-numeric `sub` (currently `int()` → 500).
+- [x] **IDOR on courses/lessons:** `GET /api/playlists/{id}`, `GET /api/lessons/course/{id}`, `GET /api/lessons/{id}`, `/summary` and `POST /{id}/generate-summary` don't check ownership or sharing, so any logged-in user can read any course. Add a shared `require_course_access()` dependency. Check `routes/courses.py` too. Also `POST /api/courses/{id}/share` let any user mint invite links for someone else's course, then join it from a second account. Fixed with `services/course_access.py` (owner or joined friend, else 404; only the creator can share, else 403).
 - [ ] **Cron secret = JWT signing key in the query string:** `/api/cron/*?token=<SECRET_KEY>` leaks the signing key into proxy and access logs, and anyone holding it can forge tokens. Add a separate `CRON_SECRET` sent in an `X-Cron-Secret` header, compared with `hmac.compare_digest`.
 - [ ] **Google OAuth audience bypass:** if `tokeninfo` returns 5xx, the `aud` check is skipped and the token is still accepted via `userinfo`, so a token issued to another Google client logs in. Fail closed on any non-200.
 - [ ] **Insecure default `SECRET_KEY`:** `config.py` falls back to a known string. Refuse to start when it's the default or shorter than 32 characters (outside tests).
 - [ ] **Unmetered LLM spend:** any user can call `generate-summary` on any lesson repeatedly. Add the access check plus per-user rate limiting (Redis).
+- [ ] **No rate limit on login or recommendations:** `/api/auth/login` allows unlimited password guesses, and `/api/recommendations` calls the LLM for any free-text `topic` (and an unvalidated `level`, so the cache can be bypassed). Rate-limit both per user/IP and restrict `level` to an enum.
 - [ ] **Logout does nothing:** revoke the refresh token's `jti` on `/api/auth/logout` (the client sends its refresh token).
 
 ## P1: Correctness
@@ -22,15 +23,22 @@ Each item = one small PR with a regression test where applicable.
 - [ ] Startup `create_all` + Alembic both manage schema. Add a baseline migration and drop `create_tables()` from the lifespan.
 - [ ] Gemini model drift: `recommendation_service.py` hardcodes `gemini-3.1-flash-lite` while `llm_service.py` uses a fallback list. Centralize model names in `config.py`.
 
+- [ ] WebSocket endpoint takes its session from `Depends(get_db)` and queries it, so each open socket pins a pooled DB connection for its whole life. The pool is 3+5, so ~8 open course pages hang the API. Open a short-lived session for the user check and close it before `manager.connect`.
+- [ ] `POST /api/progress/lesson/{id}/complete` is `async def` but runs sync SQLAlchemy queries, blocking the event loop. Make it `def` (and broadcast via `anyio.from_thread`) or move DB work to a threadpool.
+- [ ] `POST /api/progress/watch-time` with an unknown `lesson_id` → FK error → 500, and `time_spent`/`watched_percentage` accept negatives and >100. Return 404 and add `Field` bounds.
+- [ ] `/api/auth/refresh` checks then revokes the `jti` in two steps, so two concurrent requests with one refresh token both succeed. Use an atomic Redis `SET NX`.
+
 ## P2: Pipeline / SDLC
 - [ ] CI formats only `tests/`: `ruff format --check tests` in `test.yml` and the Makefile. Run `ruff format app` once, then check `app tests`.
 - [ ] `test.yml` runs on both `push` (non-main) and `pull_request`, so every PR runs twice. Use `pull_request` + `push: main` only, and add `concurrency` with cancel-in-progress.
+- [ ] CI never applies migrations: tests use `create_all`, and the `alembic heads` step only prints (never fails on multiple heads). Run `alembic upgrade head` + `alembic check` against the CI Postgres before pytest.
+- [ ] Deploy job has no `concurrency` group or `environment`, so two quick merges can deploy at once or out of order.
 - [ ] Add a Redis service to the CI job (`REDIS_URL` is set but no Redis runs).
 - [ ] Branch protection on `main`: required checks `backend-checks` and `frontend-checks`, 1 review, linear history.
 - [ ] Deploy: run `alembic upgrade head` **before** swapping containers (`docker compose run --rm backend alembic upgrade head`), and use `-f docker-compose.prod.yml` explicitly. Today the server relies on whichever compose file is in its directory.
 - [ ] Deploy pins `:latest`. Deploy `:${{ github.sha }}` and keep the previous SHA so rollback works.
 - [ ] Stop building and pushing the unused frontend image (frontend ships via Vercel), or document why it's needed.
-- [ ] Make Trivy blocking for CRITICAL (`exit-code: 1`) and upload SARIF to code scanning.
+- [ ] Make Trivy blocking for CRITICAL (`exit-code: 1`) and upload SARIF to code scanning. Scan before pushing: today `:latest` is pushed first, then scanned.
 - [ ] Add a coverage floor (`--cov-fail-under`) and `oxlint --deny-warnings` once the 12 warnings are fixed.
 - [ ] Add a CodeQL workflow (Python + JS).
 - [ ] Schedule the cron endpoints (GitHub Actions `schedule` or EC2 crontab) and the `scripts/backup_postgres.sh` backups.
@@ -44,3 +52,5 @@ Each item = one small PR with a regression test where applicable.
 - [ ] `docs/deployment/PRODUCTION_GUIDE.md` sections 4–14 still describe Oracle Cloud + Celery (already noted in SUGGESTIONS). Rewrite them for EC2 + Nginx + Vercel.
 - [ ] Add `LICENSE` (pending choice of license).
 - [ ] Remove the empty `middleware/cors_middleware.py`.
+- [ ] `tasks/generate_summaries.py` is never called. `tasks/send_notifications.py` is unused too, but can be reused for the "SMTP to BackgroundTasks" P1 item.
+- [ ] CORS `allow_origin_regex` accepts any `*.vercel.app` origin. Not exploitable today (bearer tokens, no cookies) but narrow it to this project's preview domain.
