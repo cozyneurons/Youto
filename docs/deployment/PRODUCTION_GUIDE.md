@@ -355,9 +355,9 @@ This ensures Netlify serves `index.html` for all routes (React Router compatibil
 
 The existing workflow `.github/workflows/build-and-deploy.yml` runs on every push to `main`:
 
-1. **Test** — pytest (backend) + tsc type-check (frontend)
-2. **Build** — Docker images pushed to GitHub Container Registry (GHCR)
-3. **Deploy** — SSH into Oracle VM, pull images, restart containers, run DB migrations
+1. **Test** — reuses `test.yml` (backend lint, migrations, pytest; frontend lint, types, tests, build)
+2. **Build** — builds the backend image locally, scans it with Trivy (fails on fixable CRITICAL; full results go to GitHub code scanning), then pushes `backend:<sha>` and `backend:latest` to GHCR. The frontend ships via Vercel, so no frontend image is built.
+3. **Deploy** — one at a time (`deploy-production` concurrency group, `production` environment). Over SSH it copies `docker-compose.prod.yml`, pins `BACKEND_TAG=<sha>` in the server's `.env`, pulls, runs `alembic upgrade head` with the new image **before** swapping containers, starts the stack, and waits up to 60s for `localhost:8000/api/health`. If that fails it rolls the backend back to the image that was running before and fails the job.
 
 ### 8.1 Required GitHub Secrets
 
@@ -631,10 +631,14 @@ sudo systemctl reload nginx
 ## 14. Rollback Procedure
 
 ```bash
-# Option 1 — Roll back to previous Git commit
-git log --oneline -5
-git checkout <last-good-commit-hash>
-docker compose -f docker-compose.prod.yml up --build -d
+# Option 1 (preferred) — redeploy an earlier image from GHCR, no rebuild:
+# GitHub → Actions → Build & Deploy → Run workflow → image_tag = <full commit SHA>
+# Migrations are skipped on this path. If the rollback crosses a migration,
+# downgrade first (Option 2) while the newer image is still running.
+
+# Option 1b — same thing by hand on the server
+sed -i '/^BACKEND_TAG=/d' .env && echo "BACKEND_TAG=<full commit SHA>" >> .env
+docker compose -f docker-compose.prod.yml pull backend && docker compose -f docker-compose.prod.yml up -d backend
 
 # Option 2 — Roll back last DB migration
 docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1

@@ -108,3 +108,10 @@
 - **Triggers**: `test.yml` runs on `pull_request` and via `workflow_call` from `build-and-deploy.yml`; the extra `push` trigger is gone, so a PR no longer runs every check twice. A `concurrency` group cancels superseded PR runs but never a run that gates a deploy.
 - **Redis**: the backend CI job now runs a `redis:7-alpine` service, matching the `REDIS_URL` it already set.
 - **Gates**: pytest fails under 65% coverage (baseline 68%). The 12 frontend `oxlint` warnings are fixed and `npm run lint` is `oxlint --deny-warnings`. The hook fixes add missing Zustand action dependencies to `useEffect` (actions are stable, so no extra fetches).
+
+## 18. Ops: Safer Build & Deploy (Dec 2026)
+- **Scan before push**: the backend image is built locally, scanned by Trivy, and pushed only if it has no fixable CRITICAL CVEs. Full results (all severities) upload to GitHub code scanning. `python-jose` is bumped 3.3.0 → 3.4.0 to clear CVE-2024-33663 (CRITICAL), the only CRITICAL found.
+- **No frontend image**: the frontend ships via Vercel, so CI no longer builds, scans or pushes `frontend:*`. `frontend/Dockerfile` stays for dev compose.
+- **Pinned images**: `docker-compose.prod.yml` uses `backend:${BACKEND_TAG:-latest}`. The deploy writes `BACKEND_TAG=<commit sha>` into the server's `.env`, so manual compose commands use the deployed image.
+- **Order and safety**: deploys run one at a time (`deploy-production` concurrency, `production` environment). Migrations run with the new image before containers are swapped. If `localhost:8000/api/health` doesn't answer within 60s, the backend rolls back to the previously running image and the job fails.
+- **Rollback**: run Build & Deploy manually with `image_tag` set to an earlier commit SHA. It skips tests, build and migrations and deploys that image.

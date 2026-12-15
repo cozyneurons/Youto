@@ -33,13 +33,13 @@ Each item = one small PR with a regression test where applicable.
 - [x] CI formats only `tests/`: `ruff format --check tests` in `test.yml` and the Makefile. Run `ruff format app` once, then check `app tests`.
 - [x] `test.yml` runs on both `push` (non-main) and `pull_request`, so every PR runs twice. Use `pull_request` + `push: main` only, and add `concurrency` with cancel-in-progress.
 - [x] CI never applies migrations: tests use `create_all`, and the `alembic heads` step only prints (never fails on multiple heads). Run `alembic upgrade head` + `alembic check` against the CI Postgres before pytest.
-- [ ] Deploy job has no `concurrency` group or `environment`, so two quick merges can deploy at once or out of order.
+- [x] Deploy job has no `concurrency` group or `environment`, so two quick merges can deploy at once or out of order.
 - [x] Add a Redis service to the CI job (`REDIS_URL` is set but no Redis runs).
 - [ ] Branch protection on `main`: required checks `backend-checks` and `frontend-checks`, 1 review, linear history.
-- [ ] Deploy: run `alembic upgrade head` **before** swapping containers (`docker compose run --rm backend alembic upgrade head`), and use `-f docker-compose.prod.yml` explicitly. Today the server relies on whichever compose file is in its directory.
-- [ ] Deploy pins `:latest`. Deploy `:${{ github.sha }}` and keep the previous SHA so rollback works.
-- [ ] Stop building and pushing the unused frontend image (frontend ships via Vercel), or document why it's needed.
-- [ ] Make Trivy blocking for CRITICAL (`exit-code: 1`) and upload SARIF to code scanning. Scan before pushing: today `:latest` is pushed first, then scanned.
+- [x] Deploy: run `alembic upgrade head` **before** swapping containers (`docker compose run --rm backend alembic upgrade head`), and use `-f docker-compose.prod.yml` explicitly. Today the server relies on whichever compose file is in its directory.
+- [x] Deploy pins `:latest`. Deploy `:${{ github.sha }}` and keep the previous SHA so rollback works.
+- [x] Stop building and pushing the unused frontend image (frontend ships via Vercel), or document why it's needed.
+- [x] Make Trivy blocking for CRITICAL (`exit-code: 1`) and upload SARIF to code scanning. Scan before pushing: today `:latest` is pushed first, then scanned.
 - [x] Add a coverage floor (`--cov-fail-under`) and `oxlint --deny-warnings` once the 12 warnings are fixed.
 - [ ] Add a CodeQL workflow (Python + JS).
 - [ ] Schedule the cron endpoints (GitHub Actions `schedule` or EC2 crontab) and the `scripts/backup_postgres.sh` backups.
