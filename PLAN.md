@@ -7,7 +7,7 @@ Each item = one small PR with a regression test where applicable.
 - [x] **Token type confusion:** (PR #23) `get_current_user` (`middleware/auth_middleware.py`) accepts any valid JWT, so a 30-day refresh token or a `ws_ticket` works as an access token. Require `type == "access"`. Also handle a non-numeric `sub` (currently `int()` → 500).
 - [x] **IDOR on courses/lessons:** `GET /api/playlists/{id}`, `GET /api/lessons/course/{id}`, `GET /api/lessons/{id}`, `/summary` and `POST /{id}/generate-summary` don't check ownership or sharing, so any logged-in user can read any course. Add a shared `require_course_access()` dependency. Check `routes/courses.py` too. Also `POST /api/courses/{id}/share` let any user mint invite links for someone else's course, then join it from a second account. Fixed with `services/course_access.py` (owner or joined friend, else 404; only the creator can share, else 403).
 - [x] **Cron secret = JWT signing key in the query string:** `/api/cron/*?token=<SECRET_KEY>` leaks the signing key into proxy and access logs, and anyone holding it can forge tokens. Add a separate `CRON_SECRET` sent in an `X-Cron-Secret` header, compared with `hmac.compare_digest`.
-- [ ] **Google OAuth audience bypass:** if `tokeninfo` returns 5xx, the `aud` check is skipped and the token is still accepted via `userinfo`, so a token issued to another Google client logs in. Fail closed on any non-200.
+- [x] **Google OAuth audience bypass:** if `tokeninfo` returns 5xx, the `aud` check is skipped and the token is still accepted via `userinfo`, so a token issued to another Google client logs in. Fail closed on any non-200.
 - [ ] **Insecure default `SECRET_KEY`:** `config.py` falls back to a known string. Refuse to start when it's the default or shorter than 32 characters (outside tests).
 - [ ] **Unmetered LLM spend:** any user can call `generate-summary` on any lesson repeatedly. Add the access check plus per-user rate limiting (Redis).
 - [ ] **No rate limit on login or recommendations:** `/api/auth/login` allows unlimited password guesses, and `/api/recommendations` calls the LLM for any free-text `topic` (and an unvalidated `level`, so the cache can be bypassed). Rate-limit both per user/IP and restrict `level` to an enum.
@@ -18,7 +18,7 @@ Each item = one small PR with a regression test where applicable.
 - [ ] `POST /api/playlists/extract` runs yt-dlp + Groq synchronously in the request and can block for minutes. Return a pending course quickly and move the work to a background task.
 - [ ] Playlist extract errors return `detail=f"Could not extract playlist: {exc}"`, which leaks internals. Log the full error and return a generic message.
 - [ ] `signup` / `google_oauth` send SMTP email inline. Move it to `BackgroundTasks`.
-- [ ] `google_oauth` uses `print`/`traceback`. Switch to `logger`.
+- [x] `google_oauth` uses `print`/`traceback`. Switch to `logger`.
 - [ ] `/api/progress/user/{user_id}/course/{course_id}` ignores `user_id`. Remove the param, or authorize it as a sharing view.
 - [ ] Startup `create_all` + Alembic both manage schema. Add a baseline migration and drop `create_tables()` from the lifespan.
 - [ ] Gemini model drift: `recommendation_service.py` hardcodes `gemini-3.1-flash-lite` while `llm_service.py` uses a fallback list. Centralize model names in `config.py`.
