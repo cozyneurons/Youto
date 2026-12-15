@@ -2,6 +2,7 @@
 Gemini LLM integration for per-video transcript summarization.
 Requires GEMINI_API_KEY in .env. If not set, summarization is silently skipped.
 """
+
 from __future__ import annotations
 
 from app.config import settings
@@ -12,6 +13,7 @@ _gemini_ready = False
 if settings.GEMINI_API_KEY:
     try:
         import google.generativeai as genai
+
         genai.configure(api_key=settings.GEMINI_API_KEY)
         _gemini_ready = True
     except ImportError:
@@ -82,6 +84,7 @@ def generate_summary(
 def call_gemini(prompt: str) -> str:
     """Internal wrapper around the Gemini generative model API with model fallback."""
     import google.generativeai as genai  # noqa: F811
+
     candidate_models = list(settings.GEMINI_MODELS)
     last_err = None
     for model_name in candidate_models:
@@ -92,11 +95,17 @@ def call_gemini(prompt: str) -> str:
                 text = response.text.strip()
             except ValueError as ve:
                 # Gemini raises ValueError when the response is blocked (e.g., safety filters)
-                logger.warning("Gemini model %s returned a blocked response: %s. Trying next...", model_name, ve)
+                logger.warning(
+                    "Gemini model %s returned a blocked response: %s. Trying next...",
+                    model_name,
+                    ve,
+                )
                 last_err = ve
                 continue
             if not text:
-                logger.warning("Gemini model %s returned an empty response. Trying next...", model_name)
+                logger.warning(
+                    "Gemini model %s returned an empty response. Trying next...", model_name
+                )
                 last_err = RuntimeError(f"Empty response from {model_name}")
                 continue
             return text
@@ -114,13 +123,16 @@ def generate_course_phases(playlist_title: str, video_titles: list[str]) -> list
     """
     import httpx
     import json
-    
+
     if not video_titles:
         return []
-        
+
     def get_fallback():
         section_size = max(1, (len(video_titles) + 2) // 3)
-        return [{"video_index": i, "phase_name": f"Phase {i // section_size + 1}"} for i in range(len(video_titles))]
+        return [
+            {"video_index": i, "phase_name": f"Phase {i // section_size + 1}"}
+            for i in range(len(video_titles))
+        ]
 
     if not settings.GROQ_API_KEY:
         logger.warning("GROQ_API_KEY not set — falling back to mathematical phasing")
@@ -151,14 +163,14 @@ The array must have exactly one object for every video provided, in the exact sa
             json={
                 "model": settings.GROQ_MODEL,
                 "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.2
+                "temperature": 0.2,
             },
-            timeout=15.0
+            timeout=15.0,
         )
         response.raise_for_status()
         data = response.json()
         content = data["choices"][0]["message"]["content"].strip()
-        
+
         # Clean up markdown formatting if present
         if content.startswith("```json"):
             content = content[7:]
@@ -166,7 +178,7 @@ The array must have exactly one object for every video provided, in the exact sa
             content = content[3:]
         if content.endswith("```"):
             content = content[:-3]
-        
+
         phases = json.loads(content.strip())
         return phases
     except Exception as exc:

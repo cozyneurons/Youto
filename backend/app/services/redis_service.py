@@ -2,6 +2,7 @@
 Redis caching service.
 Gracefully degrades (no-op) when Redis is unavailable.
 """
+
 from __future__ import annotations
 
 import json
@@ -10,13 +11,14 @@ from typing import Any, Optional
 from app.config import settings
 from app.utils.logger import logger
 
-CACHE_TTL_DEFAULT = 86400   # 24 hours
-CACHE_TTL_PROGRESS = 300    # 5 minutes
+CACHE_TTL_DEFAULT = 86400  # 24 hours
+CACHE_TTL_PROGRESS = 300  # 5 minutes
 
 _redis = None
 
 try:
     import redis as redis_lib
+
     _redis = redis_lib.from_url(settings.REDIS_URL, decode_responses=True, socket_connect_timeout=2)
     _redis.ping()
     logger.info("Redis connected: %s", settings.REDIS_URL)

@@ -102,3 +102,9 @@
 - **Issue**: The deploy job ran `docker compose` against a hand-edited `docker-compose.yml` on EC2 that nothing kept in sync with the repo. It drifted twice: a stale `./app:/app/app` bind mount ran old code (backend crash loop on `passlib`), and the backend's `8000:8000` port stopped being published, so Nginx got 502s.
 - **Fix**: `build-and-deploy.yml` now copies the repo's `docker-compose.prod.yml` to `/home/ubuntu/youto/` on every deploy, validates it with `docker compose config` before replacing the old copy, and runs every command with `-f docker-compose.prod.yml`. After migrations it waits up to 60s for `http://localhost:8000/api/health` on the host (a shell loop, since `curl --retry` does not retry the empty reply docker-proxy gives while uvicorn starts) and prints `ps` and backend logs if it never answers.
 - **Ops**: For manual commands on the server, use `docker compose -f docker-compose.prod.yml …`. The old `docker-compose.yml`, `app/`, `config.py` and `main.py` in `/home/ubuntu/youto/` can be deleted after the first green deploy.
+
+## 17. CI: Stricter, Cheaper Test Workflow (Dec 2026)
+- **Formatting**: `backend/app/` was formatted with Ruff once (no logic changes); CI and `make format-check` now check `app tests`, not just `tests`.
+- **Triggers**: `test.yml` runs on `pull_request` and via `workflow_call` from `build-and-deploy.yml`; the extra `push` trigger is gone, so a PR no longer runs every check twice. A `concurrency` group cancels superseded PR runs but never a run that gates a deploy.
+- **Redis**: the backend CI job now runs a `redis:7-alpine` service, matching the `REDIS_URL` it already set.
+- **Gates**: pytest fails under 65% coverage (baseline 68%). The 12 frontend `oxlint` warnings are fixed and `npm run lint` is `oxlint --deny-warnings`. The hook fixes add missing Zustand action dependencies to `useEffect` (actions are stable, so no extra fetches).

@@ -29,12 +29,7 @@ def get_course_lessons(
 ):
     """Return all lessons for a course sorted by order_index."""
     get_accessible_course(db, course_id, current_user)
-    return (
-        db.query(Lesson)
-        .filter(Lesson.course_id == course_id)
-        .order_by(Lesson.order_index)
-        .all()
-    )
+    return db.query(Lesson).filter(Lesson.course_id == course_id).order_by(Lesson.order_index).all()
 
 
 @router.get("/{lesson_id}", response_model=LessonResponse)
@@ -73,6 +68,7 @@ def generate_lesson_summary(
     if not lesson.transcript and lesson.video_url:
         # If the background task hasn't finished or failed, try to fetch it synchronously
         from app.services.youtube_service import get_captions, extract_video_id_from_url
+
         video_id = extract_video_id_from_url(lesson.video_url)
         if video_id:
             transcript = get_captions(video_id)
@@ -83,6 +79,7 @@ def generate_lesson_summary(
     # If transcript is unavailable, ensure we have video description
     if not lesson.transcript and not lesson.description and lesson.video_url:
         from app.services.youtube_service import extract_video_metadata
+
         try:
             metadata = extract_video_metadata(lesson.video_url)
             if metadata and metadata.get("description"):
@@ -92,13 +89,15 @@ def generate_lesson_summary(
                 except Exception as commit_exc:
                     logger.warning(
                         "Failed to persist fetched description for lesson %s: %s",
-                        lesson_id, commit_exc,
+                        lesson_id,
+                        commit_exc,
                     )
                     db.rollback()
         except Exception as meta_exc:
             logger.warning(
                 "Could not fetch video metadata for lesson %s: %s",
-                lesson_id, meta_exc,
+                lesson_id,
+                meta_exc,
             )
 
     has_content = bool(
@@ -113,23 +112,25 @@ def generate_lesson_summary(
             detail="No transcript or video information available to summarize.",
         )
 
-    # 2 hours = 7200 seconds. 
+    # 2 hours = 7200 seconds.
     # If the video is longer, we reject summarization to preserve tokens/costs.
     if lesson.duration and lesson.duration > 7200:
         raise HTTPException(
-            status_code=400, 
-            detail="Video is too long to generate a summary safely (limit is 2 hours)."
+            status_code=400,
+            detail="Video is too long to generate a summary safely (limit is 2 hours).",
         )
 
     from app.services.llm_service import generate_summary
-    
+
     summary_text = generate_summary(
         transcript=lesson.transcript,
         title=lesson.title,
         description=lesson.description,
     )
     if not summary_text:
-        raise HTTPException(status_code=503, detail="AI generation failed or is currently unavailable.")
+        raise HTTPException(
+            status_code=503, detail="AI generation failed or is currently unavailable."
+        )
 
     lesson.summary = summary_text
     db.commit()

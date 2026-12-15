@@ -25,7 +25,7 @@ format: ## Auto-format backend (ruff) and frontend (prettier)
 	cd frontend && npm run format
 
 format-check: ## Check formatting without modifying files
-	cd backend && $(RUFF) format --check tests
+	cd backend && $(RUFF) format --check app tests
 	cd frontend && npm run format:check
 
 test: ## Run backend pytest and frontend vitest suites

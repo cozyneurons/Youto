@@ -1,11 +1,14 @@
 name: Tests
 
 on:
+  # PRs run here; pushes to main run this via build-and-deploy.yml (workflow_call).
   workflow_call:
   pull_request:
-  push:
-    branches-ignore:
-      - main
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  # Cancel superseded PR runs; never cancel a run that gates a deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend-checks:
@@ -20,6 +23,14 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
@@ -41,7 +52,7 @@ jobs:
         working-directory: backend
         run: |
           ruff check app tests
-          ruff format --check tests
+          ruff format --check app tests
 
       - name: Verify Alembic migrations & run pytest
         working-directory: backend
@@ -55,7 +66,7 @@ jobs:
           test "$(alembic heads | wc -l)" -eq 1
           alembic upgrade head
           alembic check
-          pytest tests/ -v --tb=short --cov=app --cov-report=term-missing
+          pytest tests/ -v --tb=short --cov=app --cov-report=term-missing --cov-fail-under=65
 
       - name: Audit Python dependencies (advisory)
         working-directory: backend

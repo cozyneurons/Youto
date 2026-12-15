@@ -39,9 +39,7 @@ router = APIRouter()
 
 
 @router.post("/signup", response_model=TokenResponse)
-def signup(
-    payload: UserCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
-):
+def signup(payload: UserCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """Create a new user account and return JWT tokens."""
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")

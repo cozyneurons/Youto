@@ -4,9 +4,9 @@ APP_NAME = "YouTube Course Converter"
 API_VERSION = "v1"
 
 # Caching
-CACHE_TTL_CURRICULUM = 86400   # 24 hours
-CACHE_TTL_PROGRESS = 300       # 5 minutes
-CACHE_TTL_SESSION = 3600       # 1 hour
+CACHE_TTL_CURRICULUM = 86400  # 24 hours
+CACHE_TTL_PROGRESS = 300  # 5 minutes
+CACHE_TTL_SESSION = 3600  # 1 hour
 
 # Limits
 MAX_PLAYLIST_VIDEOS = 300

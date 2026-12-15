@@ -10,7 +10,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchCourses();
-  }, []);
+  }, [fetchCourses]);
 
   return (
     <div className="page">

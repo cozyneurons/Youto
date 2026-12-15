@@ -3,6 +3,7 @@ Recommendation API routes.
 GET /api/recommendations?topic=X&level=Y
 Results are cached in Redis by topic+level to avoid redundant API calls.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -25,7 +26,9 @@ CACHE_TTL_RECOMMENDATIONS = 60 * 60 * 6  # 6 hours
 
 @router.get("/")
 def recommend(
-    topic: str = Query(..., min_length=1, max_length=100, description="Learning topic, e.g. 'Python'"),
+    topic: str = Query(
+        ..., min_length=1, max_length=100, description="Learning topic, e.g. 'Python'"
+    ),
     level: str = Query("Beginner", description="Skill level: Beginner | Intermediate | Advanced"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),

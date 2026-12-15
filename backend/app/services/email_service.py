@@ -1,4 +1,5 @@
 """Email notification service — using smtplib."""
+
 import smtplib
 import html
 from email.mime.text import MIMEText
@@ -15,7 +16,11 @@ def _redact_email(email: str) -> str:
 
 def _send_email(to_email: str, subject: str, html_body: str) -> None:
     if not settings.SMTP_HOST or not settings.SMTP_PORT:
-        logger.warning("[EMAIL SKIP] SMTP not configured. Would have sent '%s' to %s", subject, _redact_email(to_email))
+        logger.warning(
+            "[EMAIL SKIP] SMTP not configured. Would have sent '%s' to %s",
+            subject,
+            _redact_email(to_email),
+        )
         return
 
     msg = MIMEMultipart("alternative")
@@ -34,7 +39,9 @@ def _send_email(to_email: str, subject: str, html_body: str) -> None:
         server.quit()
         logger.info("[EMAIL SENT] %s -> %s", subject, _redact_email(to_email))
     except Exception:
-        logger.error("[EMAIL ERROR] Failed to send email to %s: SMTP_SEND_FAILURE", _redact_email(to_email))
+        logger.error(
+            "[EMAIL ERROR] Failed to send email to %s: SMTP_SEND_FAILURE", _redact_email(to_email)
+        )
 
 
 def send_welcome_email(email: str, name: str) -> None:

@@ -6,7 +6,7 @@ export function useCourse(id: number) {
 
   useEffect(() => {
     if (id) fetchCourse(id);
-  }, [id]);
+  }, [id, fetchCourse]);
 
   return { course: currentCourse, lessons, isLoading, error };
 }
