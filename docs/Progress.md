@@ -69,3 +69,7 @@
 - **Issue**: `/api/cron/*` authenticated with `?token=<SECRET_KEY>`, which put the JWT signing key into proxy/access logs and let anyone holding it forge tokens.
 - **Fix**: New `CRON_SECRET` setting, sent as the `X-Cron-Secret` header and checked with `hmac.compare_digest` (`backend/app/middleware/cron_auth.py`). The `?token=` query and `SECRET_KEY` no longer work. When `CRON_SECRET` is unset the endpoints return 503. Tests in `backend/tests/test_playlists_and_cron.py`.
 - **Ops**: Set `CRON_SECRET` in the root `.env` on the EC2 host (read by `docker-compose.prod.yml`) before scheduling a cron caller.
+
+## 11. Google OAuth: Fail Closed on Token Verification (Dec 2026)
+- **Issue**: If Google's `tokeninfo` endpoint returned a 5xx, `/api/auth/google-oauth` skipped the audience (`aud`) check and still logged the user in via `userinfo`, so an access token issued to another Google client could sign in.
+- **Fix**: Verification moved to `backend/app/services/google_oauth_service.py`. Login now requires `tokeninfo` 200 with our `GOOGLE_CLIENT_ID` as `aud`, a verified email, and a `userinfo` email that matches. Google 4xx returns 401, and Google 5xx or network errors return 503. HTTP calls have a 10s timeout, and `print`/`traceback` were replaced with the app logger. A missing `GOOGLE_CLIENT_ID` now returns 503 without echoing config names. Tests in `backend/tests/test_google_oauth.py`.
