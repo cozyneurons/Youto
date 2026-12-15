@@ -97,3 +97,8 @@
 - **Email**: welcome emails on signup and Google sign-up are sent via `BackgroundTasks`.
 - **Models**: Gemini model list (`GEMINI_MODELS`) and Groq model (`GROQ_MODEL`) live in `config.py`. Recommendations use the same fallback list as summaries.
 - **Schema**: new root migration `0000_baseline` creates the original schema, so `alembic upgrade head` works on an empty DB. The app no longer runs `create_all` at startup, and dev compose runs `alembic upgrade head` before uvicorn. CI now runs `alembic upgrade head` and `alembic check`, and fails on multiple heads. Existing databases at `d6bef82b2171` only get the new `import_status` column.
+
+## 16. Ops: Deploy Ships the Compose File (Dec 2026)
+- **Issue**: The deploy job ran `docker compose` against a hand-edited `docker-compose.yml` on EC2 that nothing kept in sync with the repo. It drifted twice: a stale `./app:/app/app` bind mount ran old code (backend crash loop on `passlib`), and the backend's `8000:8000` port stopped being published, so Nginx got 502s.
+- **Fix**: `build-and-deploy.yml` now copies the repo's `docker-compose.prod.yml` to `/home/ubuntu/youto/` on every deploy, validates it with `docker compose config` before replacing the old copy, and runs every command with `-f docker-compose.prod.yml`. After migrations it checks `http://localhost:8000/api/health` on the host and prints `ps` and backend logs if it fails.
+- **Ops**: For manual commands on the server, use `docker compose -f docker-compose.prod.yml …`. The old `docker-compose.yml`, `app/`, `config.py` and `main.py` in `/home/ubuntu/youto/` can be deleted after the first green deploy.

@@ -393,13 +393,13 @@ alembic revision --autogenerate -m "describe your change"
 alembic upgrade head
 
 # On Oracle VM (manual)
-docker compose exec backend alembic upgrade head
+docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
 
 # Check current state
-docker compose exec backend alembic current
+docker compose -f docker-compose.prod.yml exec backend alembic current
 
 # Roll back one step
-docker compose exec backend alembic downgrade -1
+docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1
 ```
 
 > ✅ The CI/CD pipeline automatically runs `alembic upgrade head` after every deployment.
@@ -619,7 +619,7 @@ cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d yo
 git pull origin main
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
-docker compose exec backend alembic upgrade head
+docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
 
 # Renew SSL manually (auto-renew is enabled via systemd timer)
 sudo certbot renew --force-renewal
@@ -637,7 +637,7 @@ git checkout <last-good-commit-hash>
 docker compose -f docker-compose.prod.yml up --build -d
 
 # Option 2 — Roll back last DB migration
-docker compose exec backend alembic downgrade -1
+docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1
 
 # Option 3 — Restore from DB backup
 cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d youto
@@ -657,7 +657,7 @@ cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d yo
 | Backend (local) | `http://localhost:8000` |
 | View all logs | `docker compose logs -f` |
 | Restart everything | `docker compose -f docker-compose.prod.yml up -d` |
-| Run DB migrations | `docker compose exec backend alembic upgrade head` |
+| Run DB migrations | `docker compose -f docker-compose.prod.yml exec backend alembic upgrade head` |
 
 ---
 
