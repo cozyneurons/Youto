@@ -70,6 +70,10 @@ def check_overdue_courses_task() -> int:
             if _already_notified(db, course) or _is_completed_by_creator(db, course):
                 continue
 
+            # Read what the email needs before commit: afterwards these attributes are
+            # expired and reloading them would hold a transaction open during the SMTP send.
+            email = course.creator.email if course.creator else None
+            title = course.title
             db.add(
                 Notification(
                     user_id=course.created_by,
@@ -81,8 +85,8 @@ def check_overdue_courses_task() -> int:
             db.commit()
             created += 1
 
-            if course.creator and course.creator.email:
-                send_overdue_email(course.creator.email, course.title)
+            if email:
+                send_overdue_email(email, title)
         return created
     finally:
         db.close()
