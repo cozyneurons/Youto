@@ -73,3 +73,8 @@
 ## 11. Google OAuth: Fail Closed on Token Verification (Dec 2026)
 - **Issue**: If Google's `tokeninfo` endpoint returned a 5xx, `/api/auth/google-oauth` skipped the audience (`aud`) check and still logged the user in via `userinfo`, so an access token issued to another Google client could sign in.
 - **Fix**: Verification moved to `backend/app/services/google_oauth_service.py`. Login now requires `tokeninfo` 200 with our `GOOGLE_CLIENT_ID` as `aud`, a verified email, and a `userinfo` email that matches. Google 4xx returns 401, and Google 5xx or network errors return 503. HTTP calls have a 10s timeout, and `print`/`traceback` were replaced with the app logger. A missing `GOOGLE_CLIENT_ID` now returns 503 without echoing config names. Tests in `backend/tests/test_google_oauth.py`.
+
+## 12. Config: Refuse Insecure SECRET_KEY Outside Development (Dec 2026)
+- **Issue**: `config.py` fell back to a well-known `SECRET_KEY`, so a deployment that forgot to set it would sign JWTs with a public key.
+- **Fix**: New `APP_ENV` setting (default `production`). Outside `development`/`test`, startup now fails if `SECRET_KEY` is the old default or an `.env.example` placeholder, is shorter than 32 characters, or equals `CRON_SECRET`. Dev compose and `backend/.env.example` set `APP_ENV=development`, and CI/pytest set `APP_ENV=test`. Tests in `backend/tests/test_config.py`.
+- **Ops**: Before deploying, confirm the EC2 root `.env` has a random `SECRET_KEY` of at least 32 characters, or the backend container will not start.

@@ -151,7 +151,8 @@ npm run dev
 |----------|-------------|---------|
 | `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/youto` |
 | `REDIS_URL` | Redis connection string | `redis://localhost:6379` |
-| `SECRET_KEY` | JWT signing secret | *(required)* |
+| `APP_ENV` | `production` enforces secret checks at startup; `development` / `test` relax them | `production` |
+| `SECRET_KEY` | JWT signing secret. Outside development/test, startup fails if it is a placeholder or shorter than 32 characters | *(required)* |
 | `CRON_SECRET` | Secret for `/api/cron/*`, sent as the `X-Cron-Secret` header. Must differ from `SECRET_KEY` | *(empty: cron endpoints return 503)* |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 Key | *(required for Discover page)* |
 | `GEMINI_API_KEY` | Google Gemini API key | *(required for summaries and AI recommendations)* |

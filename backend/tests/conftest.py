@@ -1,5 +1,8 @@
 import os
 
+# Relax production secret checks before app settings are first imported.
+os.environ.setdefault("APP_ENV", "test")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

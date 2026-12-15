@@ -3,8 +3,22 @@ from __future__ import annotations
 import json
 from typing import List, Union
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+# Values that must never sign tokens outside development/test: the old code default
+# and the placeholders shipped in the .env.example files / production guide.
+INSECURE_SECRET_KEYS = frozenset(
+    {
+        "changeme-in-production-use-a-long-random-string",
+        "your-super-secret-key-change-in-production-min-32-chars",
+        "change-me-to-a-long-random-secret-key-min-32-chars",
+        "GENERATE_A_RANDOM_64_CHAR_HEX_STRING",
+    }
+)
+MIN_SECRET_KEY_LENGTH = 32
+RELAXED_ENVIRONMENTS = frozenset({"development", "test"})
 
 
 class Settings(BaseSettings):
@@ -14,6 +28,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # "production" (default) enforces secret checks; "development"/"test" relax them.
+    APP_ENV: str = "production"
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/youto"
     REDIS_URL: str = "redis://localhost:6379"
     SECRET_KEY: str = "changeme-in-production-use-a-long-random-string"
@@ -65,6 +81,25 @@ class Settings(BaseSettings):
         if isinstance(value, list):
             return [str(item) for item in value]
         return []
+
+    @model_validator(mode="after")
+    def enforce_secrets_outside_dev(self) -> "Settings":
+        if self.APP_ENV.lower() in RELAXED_ENVIRONMENTS:
+            return self
+        if self.SECRET_KEY in INSECURE_SECRET_KEYS:
+            raise ValueError(
+                "SECRET_KEY is a known default/placeholder. Generate one with "
+                '`python -c "import secrets; print(secrets.token_hex(32))"`, '
+                "or set APP_ENV=development for local work."
+            )
+        if len(self.SECRET_KEY) < MIN_SECRET_KEY_LENGTH:
+            raise ValueError(
+                f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters outside "
+                "development/test."
+            )
+        if self.CRON_SECRET and self.CRON_SECRET == self.SECRET_KEY:
+            raise ValueError("CRON_SECRET must differ from SECRET_KEY.")
+        return self
 
 
 settings = Settings()
