@@ -32,7 +32,7 @@ jobs:
       BACKEND_IMAGE: ghcr.io/cozyneurons/youto/backend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Build into the local Docker daemon only; nothing is pushed until the scan passes.
       - name: Build backend image
@@ -133,7 +133,7 @@ jobs:
 
       - name: Checkout compose file
         if: steps.check_secrets.outputs.enabled == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           sparse-checkout: docker-compose.prod.yml
           sparse-checkout-cone-mode: false
