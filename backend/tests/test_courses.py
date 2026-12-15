@@ -115,3 +115,57 @@ def test_course_share_join_and_friends(auth_client, db_session, test_user):
     assert len(friends_data) == 1
     assert friends_data[0]["user_id"] == friend.id
     assert friends_data[0]["active_index"] == 1
+
+
+def _create_course(client, **overrides):
+    body = {
+        "title": "Course",
+        "youtube_url": "https://www.youtube.com/playlist?list=PLx",
+        **overrides,
+    }
+    return client.post("/api/courses/", json=body)
+
+
+def test_delete_course_with_notification(auth_client, db_session, test_user):
+    from app.models.course import Course
+    from app.models.notification import Notification
+
+    course_id = _create_course(auth_client).json()["id"]
+    db_session.add(
+        Notification(user_id=test_user.id, course_id=course_id, message="late", type="overdue")
+    )
+    db_session.commit()
+
+    resp = auth_client.delete(f"/api/courses/{course_id}")
+    assert resp.status_code == 200
+
+    db_session.expire_all()
+    assert db_session.get(Course, course_id) is None
+    assert db_session.query(Notification).count() == 0
+
+
+def test_update_course_rejects_null_title(auth_client):
+    course_id = _create_course(auth_client, title="Keep me").json()["id"]
+
+    resp = auth_client.put(f"/api/courses/{course_id}", json={"title": None})
+    assert resp.status_code == 422
+    assert auth_client.get(f"/api/courses/{course_id}").json()["title"] == "Keep me"
+
+    # Omitting the title is still a valid partial update.
+    resp = auth_client.put(f"/api/courses/{course_id}", json={"description": "new"})
+    assert resp.status_code == 200
+    assert resp.json()["title"] == "Keep me"
+
+
+def test_course_field_length_limits(auth_client):
+    assert _create_course(auth_client, title="t" * 201).status_code == 422
+    assert _create_course(auth_client, title="").status_code == 422
+    assert _create_course(auth_client, description="d" * 10_001).status_code == 422
+    assert _create_course(auth_client, youtube_url="u" * 2049).status_code == 422
+    assert _create_course(auth_client, title="t" * 200, description="d" * 10_000).status_code == 200
+
+    course_id = _create_course(auth_client).json()["id"]
+    resp = auth_client.put(f"/api/courses/{course_id}", json={"title": "t" * 201})
+    assert resp.status_code == 422
+    resp = auth_client.put(f"/api/courses/{course_id}", json={"thumbnail_url": "u" * 2049})
+    assert resp.status_code == 422

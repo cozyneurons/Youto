@@ -8,6 +8,7 @@ from app.middleware.auth_middleware import get_current_user
 from app.models.course import Course
 from app.models.course_share import CourseShare
 from app.models.lesson import Lesson
+from app.models.notification import Notification
 from app.models.progress import Progress
 from app.models.user import User
 from app.schemas.course import CourseCreate, CourseUpdate, CourseDetailResponse, CourseResponse
@@ -97,6 +98,10 @@ def delete_course(
     )
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
+    # notifications.course_id has no ON DELETE rule, so remove them first (COR-1).
+    db.query(Notification).filter(Notification.course_id == course.id).delete(
+        synchronize_session=False
+    )
     db.delete(course)
     db.commit()
     return {"deleted": True}

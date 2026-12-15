@@ -5,7 +5,7 @@ os.environ.setdefault("APP_ENV", "test")
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app import models  # noqa: F401
@@ -19,6 +19,16 @@ TEST_DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./test.db")
 
 connect_args = {"check_same_thread": False} if TEST_DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(TEST_DATABASE_URL, connect_args=connect_args)
+
+if TEST_DATABASE_URL.startswith("sqlite"):
+    # Enforce foreign keys like Postgres does in CI, so FK bugs also fail locally.
+    @event.listens_for(engine, "connect")
+    def _sqlite_foreign_keys(dbapi_connection, _record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
