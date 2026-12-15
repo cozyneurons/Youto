@@ -102,3 +102,80 @@ jobs:
         working-directory: frontend
         continue-on-error: true
         run: npm audit --audit-level=high
+
+  # Builds the production image and checks what CI can't see from the source tree:
+  # the migrations are inside it, it runs as non-root, and it starts and migrates.
+  backend-image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: youto_image
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      IMAGE: youto-backend:ci
+      APP_ENV: production
+      # Throwaway value: long enough to pass the production SECRET_KEY checks.
+      SECRET_KEY: ci-image-smoke-only-0123456789abcdef0123456789
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/youto_image
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t "$IMAGE" backend
+
+      - name: Image ships every migration and runs as non-root
+        run: |
+          set -euo pipefail
+          repo=$(cd backend/alembic/versions && sha256sum -- *.py | sort -k2)
+          image=$(docker run --rm --entrypoint sh "$IMAGE" -c \
+            'cd alembic/versions 2>/dev/null && sha256sum -- *.py || true' | sort -k2)
+          if [ "$repo" != "$image" ]; then
+            echo "::error::alembic/versions in the image differs from the repo (.dockerignore?)"
+            diff <(echo "$repo") <(echo "$image") || true
+            exit 1
+          fi
+          uid=$(docker run --rm --entrypoint id "$IMAGE" -u)
+          if [ "$uid" = 0 ]; then
+            echo "::error::the backend image runs as root"
+            exit 1
+          fi
+          echo "migrations match, uid=$uid"
+
+      - name: Migrations apply inside the image
+        run: |
+          docker run --rm --network host -e APP_ENV -e SECRET_KEY -e DATABASE_URL \
+            "$IMAGE" alembic upgrade head
+          heads=$(docker run --rm --network host -e APP_ENV -e SECRET_KEY -e DATABASE_URL \
+            "$IMAGE" alembic heads)
+          echo "$heads"
+          test "$(echo "$heads" | wc -l)" -eq 1
+
+      - name: Container starts and reports healthy
+        run: |
+          docker run -d --name api --network host --health-interval=2s \
+            -e APP_ENV -e SECRET_KEY -e DATABASE_URL -e REDIS_URL=redis://127.0.0.1:6379 \
+            "$IMAGE"
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' api)
+            if [ "$status" = healthy ]; then
+              curl --fail --silent --show-error http://127.0.0.1:8000/api/health
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::backend container did not become healthy (status: $status)"
+          docker logs api
+          exit 1
+
+      - name: Container logs
+        if: always()
+        run: docker logs api 2>&1 | tail -50 || true
