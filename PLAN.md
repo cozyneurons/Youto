@@ -4,7 +4,7 @@ Priorities: **P0** security or data exposure · **P1** correctness or broken flo
 Each item = one small PR with a regression test where applicable.
 
 ## P0: Security
-- [x] **Token type confusion:** `get_current_user` (`middleware/auth_middleware.py`) accepts any valid JWT, so a 30-day refresh token or a `ws_ticket` works as an access token. Require `type == "access"`. Also handle a non-numeric `sub` (currently `int()` → 500).
+- [ ] **Token type confusion:** `get_current_user` (`middleware/auth_middleware.py`) accepts any valid JWT, so a 30-day refresh token or a `ws_ticket` works as an access token. Require `type == "access"`. Also handle a non-numeric `sub` (currently `int()` → 500).
 - [ ] **IDOR on courses/lessons:** `GET /api/playlists/{id}`, `GET /api/lessons/course/{id}`, `GET /api/lessons/{id}`, `/summary` and `POST /{id}/generate-summary` don't check ownership or sharing, so any logged-in user can read any course. Add a shared `require_course_access()` dependency. Check `routes/courses.py` too.
 - [ ] **Cron secret = JWT signing key in the query string:** `/api/cron/*?token=<SECRET_KEY>` leaks the signing key into proxy and access logs, and anyone holding it can forge tokens. Add a separate `CRON_SECRET` sent in an `X-Cron-Secret` header, compared with `hmac.compare_digest`.
 - [ ] **Google OAuth audience bypass:** if `tokeninfo` returns 5xx, the `aud` check is skipped and the token is still accepted via `userinfo`, so a token issued to another Google client logs in. Fail closed on any non-200.

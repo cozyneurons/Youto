@@ -18,13 +18,8 @@ def get_current_user(
     if not payload:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
-    # Only access tokens may authenticate API requests; refresh tokens and
-    # WebSocket tickets are signed with the same key and must be rejected here.
-    if payload.get("type") != "access":
-        raise HTTPException(status_code=401, detail="Invalid token type")
-
     user_id = payload.get("sub")
-    if not isinstance(user_id, str) or not user_id.isdigit():
+    if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
     user = db.query(User).filter(User.id == int(user_id)).first()
