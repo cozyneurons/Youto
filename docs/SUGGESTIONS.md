@@ -22,7 +22,7 @@ This document captures prioritized improvements identified during the SDLC audit
 
 4. **Remove temporary EC2 `./app` bind mount & verify GitHub AWS Secrets**
    - Ensure `AWS_HOST`, `AWS_USER`, and `AWS_SSH_KEY` are configured in **GitHub → Settings → Secrets → Actions** so the `deploy` job in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) executes instead of skipping.
-   - Once CI pushes the updated GHCR backend image, remove the temporary `./app:/app/app` bind mount from `/home/ubuntu/youto/docker-compose.yml` on EC2 (it has already been removed from [`docker-compose.prod.yml`](../docker-compose.prod.yml)), run `docker compose pull backend && docker compose up -d --force-recreate backend`, and delete the old `/home/ubuntu/youto/app` copy so container updates come cleanly from GHCR.
+   - Since Dec 2026 the deploy job copies `docker-compose.prod.yml` to `/home/ubuntu/youto/` on every deploy and runs only that file, so the server's old hand-edited `docker-compose.yml` (with the `./app:/app/app` bind mount) is no longer used. Once a deploy has gone green, delete the leftover `docker-compose.yml`, `app/`, `config.py` and `main.py` in `/home/ubuntu/youto/`.
 
 6. **Optional: Enable YouTube cookie-based caption extraction**
    - AWS datacenter IPs are blocked from unauthenticated YouTube caption scraping; the app currently falls back to YouTube Data API v3 descriptions and lesson titles for AI summaries.
