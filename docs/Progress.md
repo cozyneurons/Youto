@@ -56,3 +56,7 @@
 - **Developer Experience & Operations**:
   - Added root [`Makefile`](../Makefile), [`scripts/backup_postgres.sh`](../scripts/backup_postgres.sh), and optional `LOG_FORMAT=json` / `LOG_LEVEL` support in [`backend/app/utils/logger.py`](../backend/app/utils/logger.py).
   - Removed the temporary `./app:/app/app` bind mount from [`docker-compose.prod.yml`](../docker-compose.prod.yml).
+
+## 8. Auth: Enforce Access-Token Type on Protected Routes (Dec 2026)
+- **Issue**: `get_current_user` accepted any JWT signed with `SECRET_KEY`, so 30-day refresh tokens and WebSocket tickets worked as access tokens. A non-numeric `sub` raised a 500.
+- **Fix**: `backend/app/middleware/auth_middleware.py` now requires `type == "access"` and a numeric `sub`, returning 401 otherwise. Regression tests added in `backend/tests/test_auth.py`.

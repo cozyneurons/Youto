@@ -55,3 +55,47 @@ def test_password_helpers_handle_malformed_and_long_inputs():
     assert verify_password("wrong", hashed) is False
     assert verify_password("any", "not-a-valid-hash") is False
     assert verify_password("", hashed) is False
+
+
+# ── Token type enforcement on protected routes ──────────────────────────────
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from jose import jwt
+
+from app.config import settings
+from app.services.auth_service import create_access_token, create_refresh_token
+
+
+def _me(client, token):
+    return client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+
+def test_access_token_authenticates(client, test_user):
+    resp = _me(client, create_access_token({"sub": str(test_user.id)}))
+    assert resp.status_code == 200
+    assert resp.json()["email"] == test_user.email
+
+
+def test_refresh_token_rejected_on_protected_route(client, test_user):
+    resp = _me(client, create_refresh_token({"sub": str(test_user.id)}))
+    assert resp.status_code == 401
+
+
+def test_ws_ticket_rejected_on_protected_route(client, test_user):
+    resp = client.post(
+        "/api/ws/ticket",
+        headers={"Authorization": f"Bearer {create_access_token({'sub': str(test_user.id)})}"},
+    )
+    assert resp.status_code == 200
+    assert _me(client, resp.json()["ticket"]).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "claims", [{"sub": "1"}, {"sub": "abc", "type": "access"}, {"type": "access"}]
+)
+def test_malformed_tokens_rejected(client, test_user, claims):
+    payload = {**claims, "exp": datetime.now(timezone.utc) + timedelta(minutes=5)}
+    token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    assert _me(client, token).status_code == 401
