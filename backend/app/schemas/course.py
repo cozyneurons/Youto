@@ -34,6 +34,7 @@ class CourseResponse(BaseModel):
     deadline: date | None = None
     created_by: int | None = None
     created_at: datetime | None = None
+    import_status: str = "ready"
 
 
 class CourseDetailResponse(CourseResponse):

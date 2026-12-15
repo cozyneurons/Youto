@@ -3,10 +3,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Set
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, Query
-from sqlalchemy.orm import Session
 from jose import jwt
+from starlette.concurrency import run_in_threadpool
 
-from app.services.database import get_db
+from app.models.course import Course
+from app.services.course_access import user_can_access_course
+from app.services.database import SessionLocal
 from app.services.auth_service import verify_token
 from app.middleware.auth_middleware import get_current_user
 from app.models.user import User
@@ -89,10 +91,25 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+def _ws_user_can_join(user_id: int, course_id: int) -> bool:
+    """Check the user exists and may read the course, using a short-lived session.
+
+    The session is closed before the socket is accepted so an open WebSocket never
+    holds a pooled DB connection for its lifetime.
+    """
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return False
+        course = db.query(Course).filter(Course.id == course_id).first()
+        return bool(course and user_can_access_course(db, course, user))
+    finally:
+        db.close()
+
+
 @router.websocket("/courses/{course_id}/ws")
-async def websocket_endpoint(
-    websocket: WebSocket, course_id: int, ticket: str = Query(None), db: Session = Depends(get_db)
-):
+async def websocket_endpoint(websocket: WebSocket, course_id: int, ticket: str = Query(None)):
     # Authenticate the socket using the short-lived ticket
     if not ticket:
         await websocket.close(code=1008, reason="Missing ticket")
@@ -110,15 +127,9 @@ async def websocket_endpoint(
 
     user_id = int(user_id_str)
 
-    # Verify the referenced user remains valid without blocking the event loop
-    from starlette.concurrency import run_in_threadpool
-
-    def check_user_exists(session: Session, uid: int):
-        return session.query(User).filter(User.id == uid).first()
-
-    user = await run_in_threadpool(check_user_exists, db, user_id)
-    if not user:
-        await websocket.close(code=1008, reason="User no longer exists")
+    # Verify the user and course access off the event loop, without pinning a connection.
+    if not await run_in_threadpool(_ws_user_can_join, user_id, course_id):
+        await websocket.close(code=1008, reason="Not allowed")
         return
 
     await manager.connect(websocket, course_id, user_id)

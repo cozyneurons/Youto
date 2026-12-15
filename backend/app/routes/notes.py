@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.middleware.auth_middleware import get_current_user
 from app.models.progress import Progress
 from app.models.user import User
+from app.services.course_access import get_accessible_lesson
 from app.services.database import get_db
 
 router = APIRouter()
@@ -21,6 +22,7 @@ def get_notes(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieve the user's notes for a specific lesson."""
+    get_accessible_lesson(db, lesson_id, current_user)
     prog = (
         db.query(Progress)
         .filter(Progress.user_id == current_user.id, Progress.lesson_id == lesson_id)
@@ -37,6 +39,7 @@ def save_notes(
     current_user: User = Depends(get_current_user),
 ):
     """Save or update the user's notes for a specific lesson."""
+    get_accessible_lesson(db, lesson_id, current_user)
     prog = (
         db.query(Progress)
         .filter(Progress.user_id == current_user.id, Progress.lesson_id == lesson_id)

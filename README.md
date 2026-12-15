@@ -156,6 +156,8 @@ npm run dev
 | `CRON_SECRET` | Secret for `/api/cron/*`, sent as the `X-Cron-Secret` header. Must differ from `SECRET_KEY` | *(empty: cron endpoints return 503)* |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 Key | *(required for Discover page)* |
 | `GEMINI_API_KEY` | Google Gemini API key | *(required for summaries and AI recommendations)* |
+| `GEMINI_MODELS` | Gemini models tried in order for summaries and recommendations (comma-separated) | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-flash-latest,gemini-3.5-flash` |
+| `GROQ_MODEL` | Groq model for playlist phase grouping | `llama-3.1-8b-instant` |
 | `GOOGLE_CLIENT_ID` | Client ID for Google OAuth login verification | *(required for Google OAuth)* |
 | `VITE_GOOGLE_CLIENT_ID` | Client ID for Google OAuth login button | *(required in frontend .env)* |
 | `ALLOWED_ORIGINS` | CORS origins (JSON array) | `["http://localhost:5173"]` |

@@ -9,23 +9,24 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import google.generativeai as genai
 
 from app.config import settings
+from app.services.llm_service import call_gemini
 from app.services.reddit_service import get_reddit_sentiment
 from app.services.youtube_search_service import search_playlists
 from app.utils.logger import logger
 
 
-def _configure_gemini() -> Optional[genai.GenerativeModel]:
+def _configure_gemini() -> bool:
     api_key = settings.GEMINI_API_KEY
     if not api_key or api_key.strip().startswith("your-"):
         logger.warning("GEMINI_API_KEY not configured")
-        return None
+        return False
     genai.configure(api_key=api_key)
-    return genai.GenerativeModel("gemini-3.1-flash-lite")
+    return True
 
 
 def _build_prompt(
@@ -98,8 +99,7 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
 
     logger.info("Got %d Reddit posts, %d YouTube playlists", len(reddit_posts), len(yt_playlists))
 
-    model = _configure_gemini()
-    if not model:
+    if not _configure_gemini():
         # Graceful fallback: return top YouTube result without AI synthesis
         if yt_playlists:
             top = yt_playlists[0]
@@ -132,8 +132,8 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
     prompt = _build_prompt(topic, level, reddit_posts, yt_playlists)
 
     try:
-        response = model.generate_content(prompt)
-        raw_text = response.text.strip()
+        # Same model list + fallback as lesson summaries (settings.GEMINI_MODELS).
+        raw_text = call_gemini(prompt).strip()
 
         # Strip markdown code fences if present
         raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)

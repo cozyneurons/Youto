@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 
 
@@ -22,8 +22,8 @@ class ProgressUpdate(BaseModel):
 
 class WatchTimeUpdate(BaseModel):
     lesson_id: int
-    time_spent: int
-    watched_percentage: float
+    time_spent: int = Field(ge=0)
+    watched_percentage: float = Field(ge=0, le=100)
 
 
 class CourseProgressResponse(BaseModel):

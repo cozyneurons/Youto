@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
@@ -39,7 +39,9 @@ router = APIRouter()
 
 
 @router.post("/signup", response_model=TokenResponse)
-def signup(payload: UserCreate, db: Session = Depends(get_db)):
+def signup(
+    payload: UserCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
+):
     """Create a new user account and return JWT tokens."""
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -56,7 +58,7 @@ def signup(payload: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    send_welcome_email(user.email, user.name or "")
+    background_tasks.add_task(send_welcome_email, user.email, user.name or "")
 
     return TokenResponse(
         access_token=create_access_token({"sub": str(user.id)}),
@@ -81,8 +83,8 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
 
 
 from app.services.redis_service import (
+    consume_refresh_token,
     revoke_refresh_token,
-    is_refresh_token_revoked,
     RedisUnavailableError,
 )
 
@@ -100,27 +102,23 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
         # But for strict security, we reject it.
         raise HTTPException(status_code=401, detail="Invalid refresh token structure")
 
-    try:
-        if is_refresh_token_revoked(jti):
-            raise HTTPException(
-                status_code=401, detail="Refresh token has already been consumed or revoked"
-            )
-    except RedisUnavailableError:
-        raise HTTPException(status_code=503, detail="Service unavailable for token validation")
-
     user_id = payload_data.get("sub")
-    if not user_id:
+    if not isinstance(user_id, str) or not user_id.isdigit():
         raise HTTPException(status_code=401, detail="Invalid token subject")
 
     user = db.query(User).filter(User.id == int(user_id)).first()
     if not user:
         raise HTTPException(status_code=401, detail="User no longer exists")
 
-    # Mark the old refresh token as consumed
+    # Atomically consume the old refresh token (rotation): only one caller can win.
     try:
-        revoke_refresh_token(jti, ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+        first_use = consume_refresh_token(jti, ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     except RedisUnavailableError:
         raise HTTPException(status_code=503, detail="Service unavailable for token validation")
+    if not first_use:
+        raise HTTPException(
+            status_code=401, detail="Refresh token has already been consumed or revoked"
+        )
 
     return RefreshTokenResponse(
         access_token=create_access_token({"sub": str(user.id)}),
@@ -129,7 +127,11 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/google-oauth", response_model=TokenResponse)
-def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
+def google_oauth(
+    payload: GoogleOAuthRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """Google OAuth sign-in/up.
 
     The frontend uses the implicit grant, so ``payload.id_token`` carries a Google
@@ -160,7 +162,7 @@ def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
         db.add(UserStats(user_id=user.id))
         db.commit()
         db.refresh(user)
-        send_welcome_email(user.email, user.name or "")
+        background_tasks.add_task(send_welcome_email, user.email, user.name or "")
 
     return TokenResponse(
         access_token=create_access_token({"sub": str(user.id)}),

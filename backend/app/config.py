@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     YOUTUBE_API_KEY: str = ""
     YOUTUBE_COOKIES_PATH: str = ""
     GEMINI_API_KEY: str = ""
+    # Tried in order until one answers (comma-separated or JSON list in env).
+    GEMINI_MODELS: Union[List[str], str] = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-flash-latest",
+        "gemini-3.5-flash",
+    ]
+    GROQ_MODEL: str = "llama-3.1-8b-instant"
     GROQ_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
     ALLOWED_ORIGINS: Union[List[str], str] = [
@@ -62,7 +70,7 @@ class Settings(BaseSettings):
             return value.replace("postgres://", "postgresql://", 1)
         return value
 
-    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @field_validator("ALLOWED_ORIGINS", "GEMINI_MODELS", mode="before")
     @classmethod
     def parse_allowed_origins(cls, value: object) -> List[str]:
         if isinstance(value, str):

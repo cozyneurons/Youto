@@ -8,6 +8,8 @@ export interface Course {
   deadline: string | null;
   created_by: number | null;
   created_at: string | null;
+  /** "processing" while a playlist import runs in the background, then "ready". */
+  import_status?: "processing" | "ready";
   lessons?: Lesson[];
 }
 

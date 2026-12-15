@@ -52,7 +52,8 @@ services:
         condition: service_started
     volumes:
       - ./backend:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Schema comes from Alembic only, so apply migrations before starting the API.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     restart: unless-stopped
 
   # ── Frontend (dev) ────────────────────────────────────────────────────────

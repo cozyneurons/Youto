@@ -55,11 +55,20 @@ def test_cron_endpoints_accept_valid_secret(client, cron_secret):
     assert "2" in r2.json()["message"]
 
 
-def test_extract_playlist_success(auth_client, monkeypatch):
+@pytest.fixture()
+def import_env(monkeypatch):
+    """Point the background import at the test DB and stub Redis/transcripts."""
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
     monkeypatch.setattr("app.routes.playlists.get_cached_curriculum", lambda key: None)
-    monkeypatch.setattr("app.routes.playlists.cache_curriculum", lambda key, val: None)
+    monkeypatch.setattr("app.services.redis_service.cache_curriculum", lambda key, val: None)
+    monkeypatch.setattr("app.tasks.extract_video.extract_video_task", lambda vid, lid: None)
+
+
+def test_extract_playlist_success(auth_client, import_env, monkeypatch):
     monkeypatch.setattr(
-        "app.routes.playlists.extract_playlist_info",
+        "app.services.youtube_service.extract_playlist_info",
         lambda url: {
             "title": "Demo Playlist",
             "description": "Learn FastAPI",
@@ -93,17 +102,43 @@ def test_extract_playlist_success(auth_client, monkeypatch):
             {"video_index": 1, "phase_name": "Module 1: Basics"},
         ],
     )
-    monkeypatch.setattr("app.tasks.extract_video.extract_video_task", lambda vid, lid: None)
 
     resp = auth_client.post(
         "/api/playlists/extract",
         json={"youtube_url": "https://www.youtube.com/playlist?list=PLtest123"},
     )
-    assert resp.status_code == 200
-    data = resp.json()
+    # Returns immediately with a pending course; the import runs as a background task.
+    assert resp.status_code == 202
+    pending = resp.json()
+    assert pending["import_status"] == "processing"
+    assert pending["lessons"] == []
+
+    # TestClient runs background tasks before returning, so the course is now ready.
+    data = auth_client.get(f"/api/courses/{pending['id']}").json()
+    assert data["import_status"] == "ready"
     assert data["title"] == "Demo Playlist"
     assert len(data["lessons"]) == 2
     assert data["lessons"][0]["phase"] == "Module 1: Basics"
+
+
+def test_extract_playlist_failure_removes_course_without_leaking(
+    auth_client, import_env, monkeypatch
+):
+    def boom(url):
+        raise RuntimeError("yt-dlp exploded at /internal/path/secret")
+
+    monkeypatch.setattr("app.services.youtube_service.extract_playlist_info", boom)
+
+    resp = auth_client.post(
+        "/api/playlists/extract",
+        json={"youtube_url": "https://www.youtube.com/playlist?list=PLbroken"},
+    )
+    assert resp.status_code == 202
+    assert "secret" not in resp.text
+
+    # The placeholder course is removed; a polling client sees 404 and reports failure.
+    assert auth_client.get(f"/api/courses/{resp.json()['id']}").status_code == 404
+    assert auth_client.get("/api/courses/").json() == []
 
 
 def test_generate_summary_task_raises_on_empty(db_session, test_user, monkeypatch):

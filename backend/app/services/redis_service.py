@@ -101,11 +101,17 @@ def revoke_refresh_token(jti: str, ttl_days: int = 30) -> None:
         raise RedisUnavailableError("Redis encountered an error") from exc
 
 
-def is_refresh_token_revoked(jti: str) -> bool:
+def consume_refresh_token(jti: str, ttl_days: int = 30) -> bool:
+    """Atomically mark a refresh token as used.
+
+    Returns True for the first caller and False if the ``jti`` was already consumed
+    or revoked, so two concurrent refreshes with one token can't both succeed.
+    """
     if not _redis:
         raise RedisUnavailableError("Redis is not configured or unavailable")
     try:
-        return _redis.get(f"revoked_token:{jti}") is not None
+        created = _redis.set(f"revoked_token:{jti}", "1", nx=True, ex=ttl_days * 24 * 60 * 60)
     except Exception as exc:
-        logger.error("Redis error checking token revocation: %s", exc)
+        logger.error("Redis error consuming refresh token: %s", exc)
         raise RedisUnavailableError("Redis encountered an error") from exc
+    return bool(created)

@@ -8,7 +8,7 @@ Monorepo: `backend/` (FastAPI, Python 3.11) + `frontend/` (React 19 + Vite + TS)
 Browser ── React SPA (Vercel) ──REST /api/*──▶ FastAPI (Docker on AWS EC2, ap-southeast-2)
    │                         └─WS /api/ws/courses/{id}/ws?ticket=…  (in-process ConnectionManager)
    │
-FastAPI ─▶ PostgreSQL 16 (SQLAlchemy 2; Alembic + create_all at startup)
+FastAPI ─▶ PostgreSQL 16 (SQLAlchemy 2; schema via Alembic only)
         ─▶ Redis 7 (curriculum cache, refresh-token revocation by jti)
         ─▶ BackgroundTasks (in-process): transcript extraction, summaries, emails
         ─▶ External: YouTube Data API v3, yt-dlp, youtube-transcript-api,
@@ -87,6 +87,6 @@ Run what CI (`.github/workflows/test.yml`) runs for every side you touched:
 ## Gotchas
 - Dev compose hardcodes Postgres `postgres/postgres`. Root `.env` `POSTGRES_*` values only apply to `docker-compose.prod.yml`.
 - `make test` defaults to SQLite while CI uses Postgres 16, so Postgres-only SQL can pass locally and fail in CI.
-- Alembic has no baseline migration: tables come from `create_tables()` at startup, and migrations only alter them.
+- The schema comes only from Alembic (root revision `0000_baseline`); the app no longer runs `create_all` at startup. Run `make migrate` (dev compose does it on start). Tests still use `create_all`.
 - The WebSocket manager is in-process, so broadcasts don't cross multiple uvicorn workers or containers.
 - `BackgroundTasks` die with the process. `/api/cron/retry-extractions` is the recovery path.
