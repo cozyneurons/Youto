@@ -7,6 +7,13 @@ import Loading from "../components/common/Loading";
 import { useCourse } from "../hooks/useCourse";
 import { useProgress } from "../hooks/useProgress";
 import api from "../services/api";
+import {
+  IMPORT_FAILED_MESSAGE,
+  IMPORT_POLL_INTERVAL_MS,
+  IMPORT_TIMEOUT_MS,
+} from "../services/uploadService";
+import { useCourseStore } from "../store/courseStore";
+import { useProgressStore } from "../store/progressStore";
 import { API_BASE_URL } from "../utils/constants";
 import { useAuthStore } from "../store/authStore";
 
@@ -20,9 +27,39 @@ export interface FriendProgress {
 export default function CoursePage() {
   const { id } = useParams<{ id: string }>();
   const courseId = Number(id);
-  const { course, lessons, isLoading } = useCourse(courseId);
+  const { course, lessons, isLoading, error } = useCourse(courseId);
   const { courseProgress, completedLessons } = useProgress(courseId);
   const { user } = useAuthStore();
+  const fetchCourse = useCourseStore((s) => s.fetchCourse);
+  const fetchProgress = useProgressStore((s) => s.fetchProgress);
+  const isImporting = course?.id === courseId && course.import_status === "processing";
+  // The course id whose playlist import this page saw in progress (FE-6).
+  const importingCourseId = useRef<number | null>(null);
+
+  // While the playlist import runs, re-fetch until the course is ready (or the import fails:
+  // the placeholder course is deleted, so the fetch 404s and the error screen shows).
+  useEffect(() => {
+    if (!isImporting) return;
+    importingCourseId.current = courseId;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - startedAt > IMPORT_TIMEOUT_MS) {
+        window.clearInterval(timer);
+        return;
+      }
+      fetchCourse(courseId);
+    }, IMPORT_POLL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [isImporting, courseId, fetchCourse]);
+
+  // When the import finishes, the lesson count changed: reload progress.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!isImporting && course && importingCourseId.current === courseId) {
+      importingCourseId.current = null;
+      if (userId) fetchProgress(userId, courseId);
+    }
+  }, [isImporting, course, courseId, userId, fetchProgress]);
 
   const [friends, setFriends] = useState<FriendProgress[]>([]);
   const [isSharing, setIsSharing] = useState(false);
@@ -190,22 +227,28 @@ export default function CoursePage() {
     }
   };
 
-  if (isLoading)
+  // Until this course's fetch starts, the store may still hold the previously viewed one.
+  if (isLoading || (course && course.id !== courseId))
     return (
       <>
         <Navbar />
         <Loading text="Loading course…" />
       </>
     );
-  if (!course)
+  if (!course) {
+    const importFailed = !!error && importingCourseId.current === courseId;
     return (
       <>
         <Navbar />
         <div className="error-screen">
-          <p>Course not found.</p>
+          <p>{importFailed ? IMPORT_FAILED_MESSAGE : (error ?? "Course not found.")}</p>
+          <Link to="/dashboard" className="btn btn-primary btn-sm">
+            Back to Dashboard
+          </Link>
         </div>
       </>
     );
+  }
 
   return (
     <div className="page">
@@ -360,7 +403,11 @@ export default function CoursePage() {
           )}
         </header>
 
-        {lessons.length > 0 ? (
+        {isImporting ? (
+          <p className="empty-state" role="status">
+            Importing playlist… this page updates automatically.
+          </p>
+        ) : lessons.length > 0 ? (
           <PathGraph
             lessons={lessons}
             courseId={courseId}

@@ -6,7 +6,7 @@ import { useCourseStore } from "../store/courseStore";
 import { Link } from "react-router-dom";
 
 export default function DashboardPage() {
-  const { courses, isLoading, fetchCourses } = useCourseStore();
+  const { courses, isLoading, error, fetchCourses } = useCourseStore();
 
   useEffect(() => {
     fetchCourses();
@@ -25,6 +25,17 @@ export default function DashboardPage() {
 
         {isLoading ? (
           <Loading text="Loading your courses…" />
+        ) : error ? (
+          // Don't show "No courses yet." when the list simply failed to load (FE-6).
+          <div
+            className="error-banner flex flex-wrap items-center justify-between gap-3"
+            role="alert"
+          >
+            <span>Couldn't load your courses: {error}</span>
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => fetchCourses()}>
+              Retry
+            </button>
+          </div>
         ) : (
           <>
             <CourseGrid courses={courses} />
