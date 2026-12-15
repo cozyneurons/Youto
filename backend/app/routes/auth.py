@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.services import rate_limit
 from app.services.database import get_db
 from app.services.google_oauth_service import (
     GoogleAuthError,
@@ -67,6 +68,7 @@ def signup(payload: UserCreate, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: UserLogin, db: Session = Depends(get_db)):
     """Authenticate a user and return JWT tokens."""
+    rate_limit.enforce(rate_limit.LOGIN, payload.email.strip().lower())
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")

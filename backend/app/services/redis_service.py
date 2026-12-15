@@ -25,6 +25,11 @@ except Exception as exc:
     logger.warning("Redis unavailable (%s) — caching disabled", exc)
 
 
+def get_client():
+    """Return the shared Redis client, or None when Redis is unavailable."""
+    return _redis
+
+
 def _get(key: str) -> Optional[str]:
     if not _redis:
         return None
