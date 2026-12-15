@@ -295,6 +295,7 @@ Certbot installs a systemd timer that renews automatically.
 | `AWS_USER` | `ubuntu` |
 | `AWS_SSH_KEY` | private key whose public half is in `~/.ssh/authorized_keys` on the server |
 | `CRON_SECRET` | same value as `CRON_SECRET` in the server's `.env` |
+| `AWS_HOST_FINGERPRINT` | optional but recommended: SSH host key fingerprint, from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server; store only the `SHA256:…` part. Until it is set, the deploy does not verify the host key. |
 
 ### 8.2 CI SSH key
 
@@ -319,6 +320,46 @@ cd ~/youto
 docker compose -f docker-compose.prod.yml exec backend alembic current
 docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1
 ```
+
+Migrations must be backward compatible with the previous image (expand, then contract): auto-rollback and manual `image_tag` rollbacks run the older code against the already-migrated schema. Add columns as nullable or with a server default, and drop or rename them only in a later release.
+
+### 9.1 Unstamped database (one-time fix, Dec 2026)
+
+Until Dec 2026, `backend/.dockerignore` excluded `alembic/versions/`, so the image had no migrations and every deploy's `alembic upgrade head` did nothing. Production's schema came from the old startup `create_all`, and `alembic_version` was never written. The `0000_baseline` migration now refuses to run on a database that has tables but no stamp ("Tables exist but the database has no Alembic stamp"), so the deploy stops before swapping containers instead of failing half-way.
+
+Fix it once, **before** deploying an image that contains migrations:
+
+```bash
+cd ~/youto
+C="docker compose -f docker-compose.prod.yml"
+
+# 1. Inspect (read-only)
+$C exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select * from alembic_version" -c "\d courses" -c "\d lessons" -c "\dt"'
+
+# 2. Back up first
+$C exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ~/youto-pre-stamp-$(date -u +%Y%m%dT%H%M%SZ).dump
+ls -l ~/youto-pre-stamp-*.dump
+```
+
+| What step 1 shows | What to do |
+|---|---|
+| `alembic_version` has a row | Nothing. The next deploy applies what is missing. |
+| No row; `lessons` has `phase`, `extraction_status`, `extraction_attempts`, `extraction_error`, `processing_started_at`; `courses.deadline` is `date`; `notifications` exists; `courses.import_status` is missing | Expected case. Run the SQL below: it does exactly what revision `b7e2c4a91f30` does and stamps it. |
+| No row and some of those columns are missing | Stamp the last revision whose change is present (`7c363ff52dd4` lessons.phase → `5b8d93512530` courses.deadline → `a1008ed2744f` deadline as date → `e029c30e124e` notifications → `d6bef82b2171` extraction columns → `b7e2c4a91f30` import_status) with `INSERT INTO alembic_version VALUES ('<rev>')`, and let the deploy apply the rest. |
+
+```bash
+$C exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN;
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS import_status VARCHAR NOT NULL DEFAULT 'ready';
+CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL,
+  CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num));
+INSERT INTO alembic_version (version_num) SELECT 'b7e2c4a91f30'
+  WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
+COMMIT;
+SQL
+```
+
+Adding a column with a constant default is instant on Postgres 11+. Afterwards `select * from alembic_version` shows `b7e2c4a91f30`, playlist import works again, and once an image with migrations is deployed, `$C run --rm backend alembic current` shows `b7e2c4a91f30 (head)`.
 
 ---
 
@@ -358,13 +399,11 @@ docker stats --no-stream           # CPU / memory
 df -h /                            # disk (backups live in ~/youto/backups)
 ls -lh backups | tail              # last backups (7-day retention)
 
-# Restore a backup (stops writes first)
-$C stop backend
-gunzip -c backups/youto_YYYYMMDD_HHMMSS.sql.gz | $C exec -T postgres psql -U "$POSTGRES_USER" -d youto
-$C start backend
 ```
 
-Health: `https://api.youto.app/api/health`. A failed deploy or a failed scheduled job sends GitHub's usual workflow-failure email.
+Backups (verified custom-format dumps, optional encrypted off-site copy) and restore steps: see [BACKUPS.md](BACKUPS.md).
+
+Health: `https://api.youto.app/api/health` (process is up) and `/api/ready` (database reachable and migrations stamped; the deploy checks this one). A failed deploy or a failed scheduled job sends GitHub's usual workflow-failure email.
 
 ---
 
