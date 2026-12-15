@@ -3,9 +3,6 @@
 import pytest
 
 from app.config import settings
-from app.models.course import Course
-from app.models.lesson import Lesson
-from app.tasks import generate_summaries
 
 
 def test_health_endpoint(client):
@@ -139,32 +136,3 @@ def test_extract_playlist_failure_removes_course_without_leaking(
     # The placeholder course is removed; a polling client sees 404 and reports failure.
     assert auth_client.get(f"/api/courses/{resp.json()['id']}").status_code == 404
     assert auth_client.get("/api/courses/").json() == []
-
-
-def test_generate_summary_task_raises_on_empty(db_session, test_user, monkeypatch):
-    from tests.conftest import TestingSessionLocal
-
-    course = Course(title="Task Course", created_by=test_user.id)
-    db_session.add(course)
-    db_session.commit()
-    db_session.refresh(course)
-
-    lesson = Lesson(
-        course_id=course.id,
-        title="Valid Lesson Title",
-        order_index=0,
-        transcript=None,
-        description="Detailed lesson overview covering API routes and Pydantic schemas.",
-    )
-    db_session.add(lesson)
-    db_session.commit()
-    db_session.refresh(lesson)
-
-    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
-    monkeypatch.setattr("app.services.llm_service.generate_summary", lambda *args, **kwargs: "")
-
-    with pytest.raises(ValueError, match="returned empty"):
-        generate_summaries.generate_summary_task(lesson.id)
-
-    db_session.refresh(lesson)
-    assert lesson.summary is None

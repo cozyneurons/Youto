@@ -1,5 +1,7 @@
 # Project Progress & Changes
 
+> A dated change log, oldest first. Early entries (1–5) describe the original Render/Celery setup and are kept as history. Production now runs on AWS EC2 + Nginx (backend) and Vercel (frontend). See [`deployment/PRODUCTION_GUIDE.md`](deployment/PRODUCTION_GUIDE.md).
+
 ## 1. YouTube Extraction Fix
 - **Issue**: `yt-dlp` was failing to extract playlist metadata due to outdated parsing logic breaking against new YouTube layouts.
 - **Fix**: Updated `yt-dlp` version to `2026.8.19` in `requirements.txt`.
@@ -120,3 +122,11 @@
 - **CodeQL**: `.github/workflows/codeql.yml` scans Python and JavaScript/TypeScript (`security-extended` queries) on PRs, on pushes to `main`, and weekly. Results appear under Security → Code scanning.
 - **Scheduled jobs**: `.github/workflows/scheduled-jobs.yml` calls `POST /api/cron/retry-extractions` every 6 hours and `POST /api/cron/check-overdue` daily at 01:00 UTC, with the `X-Cron-Secret` header. At 02:30 UTC it copies `scripts/backup_postgres.sh` to the server over SSH and runs it (7-day retention in `/home/ubuntu/youto/backups`). Each job can also be run by hand from the Actions tab.
 - **Ops**: add a `CRON_SECRET` repository secret with the same value as `CRON_SECRET` in the server's `.env`. The cron job fails with a clear error until it exists. Backups are still on the same host; copying them off-host (S3) is a follow-up.
+
+## 20. Docs & Hygiene Sweep (Dec 2026)
+- **README**: clone into `Youto`; dev compose needs only `backend/.env`; full env table (local vs compose `DATABASE_URL` ports, `POSTGRES_*`, `GROQ_API_KEY`, `YOUTUBE_COOKIES_PATH`, `SMTP_*`, `LOG_FORMAT`, `LOG_LEVEL`, `CORS_ORIGIN_REGEX`); `ALLOWED_ORIGINS` accepts JSON or comma-separated.
+- **Compose**: dev compose no longer copies `YOUTUBE_API_KEY`/`GEMINI_API_KEY`/`GROQ_API_KEY` from a root `.env`. Without one, those `${…}` values were blank and overrode `backend/.env`. Its hardcoded `postgres`/`postgres` is documented as local-only, and CONTRIBUTING says so.
+- **Production guide**: §3–14 rewritten for AWS EC2 + Nginx + Vercel (Oracle Cloud, Netlify and Celery content removed).
+- **CORS**: `allow_origin_regex` now comes from `CORS_ORIGIN_REGEX`, defaulting to this project's Vercel previews (`youto-…-cozyneurons-projects.vercel.app`) instead of any `*.vercel.app`. Tests in `backend/tests/test_cors.py`.
+- **Dead code removed**: `middleware/cors_middleware.py` (empty), `tasks/generate_summaries.py` and `tasks/send_notifications.py` (never called; summaries run in the route and `extract_video`, and emails go through `BackgroundTasks`).
+- **License**: `LICENSE` is "all rights reserved". The repository is public to read but grants no license.

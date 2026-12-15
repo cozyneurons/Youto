@@ -33,7 +33,7 @@ Examples:
 See the **Local Development** section in [`README.md`](./README.md) to run PostgreSQL, Redis, FastAPI (`backend/`), and Vite (`frontend/`).
 
 ### Never Commit Secrets
-- Never commit `.env`, `.pem`, `.key`, `cookies.txt`, or hardcoded default passwords in Compose/config files.
+- Never commit `.env`, `.pem`, `.key`, `cookies.txt`, or hardcoded passwords in Compose/config files. The one exception is the local-only dev stack (`docker-compose.yml`), whose throwaway `postgres`/`postgres` database is never exposed beyond your machine. Production credentials live only in the server's `.env` and are read by `docker-compose.prod.yml`.
 - Always use `.env.example` templates with placeholder values when adding new environment variables.
 
 ## 4. Before Opening a Pull Request

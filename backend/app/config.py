@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "llama-3.1-8b-instant"
     GROQ_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
+    # Extra origins allowed by pattern: this project's Vercel preview deployments only.
+    # Empty disables pattern matching.
+    CORS_ORIGIN_REGEX: str = r"^https://youto-[a-z0-9-]+-cozyneurons-projects\.vercel\.app$"
     ALLOWED_ORIGINS: Union[List[str], str] = [
         "https://youto.app",
         "https://www.youto.app",

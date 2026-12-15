@@ -1,8 +1,8 @@
 # 🚀 Youto — Production Deployment Guide
 
 > **Last updated:** December 2026
-> **Active Production Stack:** Frontend on **Vercel / Netlify** (`https://youto.app`) · Backend (`FastAPI` + `BackgroundTasks` + PostgreSQL 16 + Redis 7) on **AWS EC2 (`ap-southeast-2`)** behind Nginx + Certbot (`https://api.youto.app`) · CI/CD via GitHub Actions (`ghcr.io/cozyneurons/youto`) + Trivy + SSH deploy.
-> **Note:** Sections below marked "Oracle Cloud VM" or "Celery" reflect the initial July 2026 bootstrap guide. For current CI/CD & SDLC status, see [`docker-compose.prod.yml`](../../docker-compose.prod.yml), [`.github/workflows/build-and-deploy.yml`](../../.github/workflows/build-and-deploy.yml), [`docs/Progress.md`](../Progress.md), and [`docs/SDLC_SETUP.md`](../SDLC_SETUP.md).
+> **Active Production Stack:** Frontend on **Vercel** (`https://youto.app`) · Backend (`FastAPI` + `BackgroundTasks` + PostgreSQL 16 + Redis 7) on **AWS EC2 (`ap-southeast-2`)** behind Nginx + Certbot (`https://api.youto.app`) · CI/CD via GitHub Actions (`ghcr.io/cozyneurons/youto`) + Trivy + SSH deploy.
+> For change history, see [`docker-compose.prod.yml`](../../docker-compose.prod.yml), [`.github/workflows/build-and-deploy.yml`](../../.github/workflows/build-and-deploy.yml), [`docs/Progress.md`](../Progress.md), and [`docs/SDLC_SETUP.md`](../SDLC_SETUP.md).
 
 ---
 
@@ -11,14 +11,14 @@
 1. [Architecture Overview](#1-architecture-overview)
 2. [API Keys & External Services](#2-api-keys--external-services)
 3. [Environment Variables Reference](#3-environment-variables-reference)
-4. [Infrastructure Setup — Oracle Cloud VM](#4-infrastructure-setup--oracle-cloud-vm)
+4. [Infrastructure Setup — AWS EC2](#4-infrastructure-setup--aws-ec2)
 5. [Nginx Reverse Proxy & SSL](#5-nginx-reverse-proxy--ssl)
-6. [Frontend Deployment — Netlify](#6-frontend-deployment--netlify)
-7. [DNS & Domain Setup](#7-dns--domain-setup)
+6. [Frontend Deployment — Vercel](#6-frontend-deployment--vercel)
+7. [DNS](#7-dns)
 8. [CI/CD Pipeline (GitHub Actions)](#8-cicd-pipeline-github-actions)
 9. [Database Migrations](#9-database-migrations)
 10. [WebSockets in Production](#10-websockets-in-production)
-11. [Production docker-compose Changes](#11-production-docker-compose-changes)
+11. [Production Compose File](#11-production-compose-file)
 12. [Pre-Launch Checklist](#12-pre-launch-checklist)
 13. [Monitoring & Maintenance](#13-monitoring--maintenance)
 14. [Rollback Procedure](#14-rollback-procedure)
@@ -34,7 +34,7 @@
             │                                 │
         youto.app                       api.youto.app
             │                                 │
-     Vercel / Netlify               AWS EC2 (ap-southeast-2)
+     Vercel                         AWS EC2 (ap-southeast-2)
    (React 19 static build)             (Ubuntu / Docker)
                                               │
                                      ┌────────┴────────┐
@@ -53,7 +53,7 @@
 ```
 
 **Why this split?**
-- Vercel / Netlify serves the React build as static files — fast, CDN-backed.
+- Vercel serves the React build as static files — fast, CDN-backed.
 - AWS EC2 runs FastAPI, PostgreSQL 16, and Redis 7 in Docker (`docker-compose.prod.yml`), with async tasks handled by FastAPI `BackgroundTasks` and external cron recovery endpoints (`/api/cron/check-overdue`, `/api/cron/retry-extractions`).
 - PostgreSQL and Redis are **never exposed publicly** — internal Docker network (`youto-net`) only.
 
@@ -98,7 +98,7 @@
 2. **Create Credentials → OAuth 2.0 Client IDs → Web application**
 3. Add **Authorized JavaScript origins**:
    - `http://localhost:5173` (local dev)
-   - `https://yourdomain.com` (production)
+   - `https://youto.app` and `https://www.youto.app` (production)
 4. Copy the **Client ID** → used in both `VITE_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_ID`
 
 > ⚠️ You MUST add your production domain to Google OAuth before going live or you'll get an `origin_mismatch` error.
@@ -107,17 +107,15 @@
 
 ## 3. Environment Variables Reference
 
-### 3.1 Backend — `backend/.env`
+### 3.1 Backend variables
+
+In production these go in the server's `.env` (§3.3). `docker-compose.prod.yml` builds `DATABASE_URL` from `POSTGRES_*` and sets `REDIS_URL` itself. The root [`.env.example`](../../.env.example) lists every variable.
 
 ```env
-# ── Database ────────────────────────────────────────────────────────────────
-# In Docker Compose, use the service name "postgres" as the host
-DATABASE_URL=postgresql://postgres:STRONG_PASSWORD@postgres:5432/youto
-
-# ── Redis / Celery ───────────────────────────────────────────────────────────
-REDIS_URL=redis://redis:6379
-CELERY_BROKER_URL=redis://redis:6379/0
-CELERY_RESULT_BACKEND=redis://redis:6379/0
+# ── Database (Compose builds DATABASE_URL from these) ───────────────────────
+POSTGRES_USER=youto
+POSTGRES_PASSWORD=STRONG_PASSWORD
+POSTGRES_DB=youto
 
 # ── Auth ─────────────────────────────────────────────────────────────────────
 # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
@@ -132,7 +130,7 @@ REFRESH_TOKEN_EXPIRE_DAYS=30
 GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
-ALLOWED_ORIGINS=["https://yourdomain.com","https://www.yourdomain.com"]
+ALLOWED_ORIGINS=["https://youto.app","https://www.youto.app"]
 
 # ── External APIs ────────────────────────────────────────────────────────────
 YOUTUBE_API_KEY=YOUR_YOUTUBE_API_KEY
@@ -142,130 +140,90 @@ GROQ_API_KEY=YOUR_GROQ_API_KEY
 
 > 🔐 NEVER commit `.env` to Git. The `.gitignore` already excludes it.
 
-### 3.2 Frontend — Netlify Environment Variables
+### 3.2 Frontend — Vercel Environment Variables
 
-Set these in **Netlify → Site Settings → Environment Variables**:
+Set these in **Vercel → Project → Settings → Environment Variables** (Production and Preview):
 
 | Key | Value |
 |---|---|
-| `VITE_API_URL` | `https://api.yourdomain.com` |
+| `VITE_API_URL` | `https://api.youto.app` |
 | `VITE_GOOGLE_CLIENT_ID` | `YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com` |
+
+### 3.3 Server — `/home/ubuntu/youto/.env`
+
+The production compose file reads this one file for both Compose interpolation (`POSTGRES_*`, `BACKEND_TAG`) and the backend's environment. Start from the root [`.env.example`](../../.env.example). Notes:
+
+- `APP_ENV=production` (the default) refuses to start with a placeholder or <32-character `SECRET_KEY`, or with `CRON_SECRET` equal to `SECRET_KEY`.
+- `CRON_SECRET` must match the `CRON_SECRET` GitHub Actions secret used by `scheduled-jobs.yml`.
+- `BACKEND_TAG` is written by the deploy job (the deployed commit SHA). Don't edit it by hand except for a manual rollback (§14).
 
 ---
 
-## 4. Infrastructure Setup — Oracle Cloud VM
+## 4. Infrastructure Setup — AWS EC2
 
-### 4.1 Initial VM Setup
+### 4.1 Instance
+
+- Ubuntu LTS on a small instance in `ap-southeast-2`, 20 GB gp3 disk.
+- Attach an **Elastic IP** so the address survives stop/start. `api.youto.app` DNS and the `AWS_HOST` GitHub secret both point at it.
+- **Security group inbound:** 80 and 443 from anywhere (Nginx); 22 from wherever you and GitHub Actions connect. Port 8000 stays closed: Nginx reaches the backend on `localhost:8000`.
+
+### 4.2 Docker
 
 ```bash
-# SSH into your Oracle VM
-ssh ubuntu@YOUR_ORACLE_VM_IP
-
-# Update system
 sudo apt-get update && sudo apt-get upgrade -y
-
-# Install Docker
 curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER
-newgrp docker
-
-# Install Docker Compose plugin
-sudo apt-get install docker-compose-plugin -y
-
-# Verify
-docker --version
+sudo usermod -aG docker ubuntu   # log out and back in
 docker compose version
 ```
 
-### 4.2 Oracle Cloud Firewall — TWO places to open ports
+### 4.3 App directory
 
-**Step 1 — OCI Security List (cloud firewall):**
-1. OCI Console → Networking → VCNs → Your VCN → Security Lists
-2. Add Ingress rules for TCP ports 80 and 443, Source: `0.0.0.0/0`
-
-**Step 2 — VM-level iptables (OS firewall):**
-```bash
-sudo iptables -I INPUT -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT -p tcp --dport 443 -j ACCEPT
-sudo apt-get install iptables-persistent -y
-sudo netfilter-persistent save
-```
-
-### 4.3 Clone Repo & Configure Environment
+The server needs no git checkout. CI ships everything it needs.
 
 ```bash
-cd ~
-git clone https://github.com/cozyneurons/Youto.git youto
-cd youto
-cp backend/.env.example backend/.env
-nano backend/.env   # fill in all values from Section 3.1
+mkdir -p /home/ubuntu/youto && cd /home/ubuntu/youto
+nano .env    # fill in from the root .env.example (see §3.3)
 ```
 
-### 4.4 Start Production Containers
+On each deploy, CI copies `docker-compose.prod.yml` into this directory. The scheduled backup job also copies `scripts/backup_postgres.sh` here. The first deploy creates the containers and named volumes (`youto_postgres_data`, `youto_redis_data`).
 
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
+### 4.4 Log rotation
 
-### 4.5 Log Rotation
+`/etc/docker/daemon.json`:
 
-Docker logs can silently eat your entire disk on a small VM. Add logging limits to every service in your compose file (already included in the `docker-compose.prod.yml` below):
-
-```yaml
-logging:
-  driver: "json-file"
-  options:
-    max-size: "10m"   # rotate after 10 MB per file
-    max-file: "3"     # keep only the last 3 rotated files (~30 MB max per service)
-```
-
-You can also set this globally for the Docker daemon so every container is covered by default:
-
-```bash
-sudo nano /etc/docker/daemon.json
-```
 ```json
-{
-  "log-driver": "json-file",
-  "log-opts": {
-    "max-size": "10m",
-    "max-file": "3"
-  }
-}
+{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
 ```
-```bash
-sudo systemctl restart docker
-```
+
+Then run `sudo systemctl restart docker`.
 
 ---
 
 ## 5. Nginx Reverse Proxy & SSL
 
-### 5.1 Install Nginx and Certbot
+### 5.1 Install
 
 ```bash
 sudo apt-get install nginx certbot python3-certbot-nginx -y
 ```
 
-### 5.2 Nginx Config for API
+### 5.2 Site config
 
-```bash
-sudo nano /etc/nginx/sites-available/youto-api
-```
+`/etc/nginx/sites-available/youto-api`:
 
 ```nginx
 server {
     listen 80;
-    server_name api.yourdomain.com;
+    server_name api.youto.app;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
-    server_name api.yourdomain.com;
+    server_name api.youto.app;
 
-    ssl_certificate /etc/letsencrypt/live/api.yourdomain.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.yourdomain.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/api.youto.app/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.youto.app/privkey.pem;
 
     add_header X-Frame-Options DENY;
     add_header X-Content-Type-Options nosniff;
@@ -288,343 +246,125 @@ server {
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/youto-api /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload nginx
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 5.3 Get SSL Certificate (Free)
+### 5.3 Certificate
 
 ```bash
-# Point your DNS to the VM IP first, then:
-sudo certbot --nginx -d api.yourdomain.com
-
-# Certbot auto-renews. Verify:
-sudo systemctl status certbot.timer
+sudo certbot --nginx -d api.youto.app   # DNS must already point at the Elastic IP
 ```
+
+Certbot installs a systemd timer that renews automatically.
 
 ---
 
-## 6. Frontend Deployment — Netlify
+## 6. Frontend Deployment — Vercel
 
-### 6.1 Connect Repo to Netlify
-
-1. [app.netlify.com](https://app.netlify.com/) → **Add new site → Import from Git**
-2. Select `cozyneurons/Youto`
-3. Configure:
-   - **Base directory:** `frontend`
-   - **Build command:** `npm run build`
-   - **Publish directory:** `frontend/dist`
-
-### 6.2 Set Environment Variables
-
-**Netlify → Site Settings → Environment Variables:**
-
-| Key | Value |
-|---|---|
-| `VITE_API_URL` | `https://api.yourdomain.com` |
-| `VITE_GOOGLE_CLIENT_ID` | your Google OAuth Client ID |
-
-### 6.3 SPA Routing Fix
-
-Create `frontend/public/_redirects`:
-```
-/*    /index.html   200
-```
-
-This ensures Netlify serves `index.html` for all routes (React Router compatibility).
-
-### 6.4 Custom Domain
-
-**Netlify → Domain settings → Add custom domain → `yourdomain.com`**
+- Import the GitHub repo in Vercel with **Root Directory** `frontend`. The framework preset is Vite (`npm run build`, output `dist`).
+- Set the environment variables from §3.2.
+- SPA routing: `frontend/vercel.json` rewrites unknown paths to `index.html`.
+- Every PR gets a preview URL (`youto-…-cozyneurons-projects.vercel.app`). The backend's `CORS_ORIGIN_REGEX` allows exactly that pattern.
+- Custom domains `youto.app` and `www.youto.app` are configured in Vercel → Domains.
 
 ---
 
-## 7. DNS & Domain Setup
+## 7. DNS
 
-| Type | Name | Value | Purpose |
-|---|---|---|---|
-| `A` / `CNAME` | `@` | Netlify IP / Netlify DNS | Frontend |
-| `CNAME` | `www` | `yourdomain.netlify.app` | www redirect |
-| `A` | `api` | `YOUR_ORACLE_VM_IP` | Backend API |
-
-> DNS propagation usually takes 5–30 minutes, up to 48 hours.
+| Record | Name | Value |
+|---|---|---|
+| A | `api` | EC2 Elastic IP |
+| A / CNAME | `@`, `www` | as shown in Vercel → Domains |
 
 ---
 
 ## 8. CI/CD Pipeline (GitHub Actions)
 
-The existing workflow `.github/workflows/build-and-deploy.yml` runs on every push to `main`:
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `test.yml` | PRs (and called by deploy) | Backend: ruff, Alembic single-head/upgrade/check, pytest (Postgres 16 + Redis 7, coverage ≥ 65%). Frontend: oxlint (no warnings), prettier, tsc, vitest, build. |
+| `build-and-deploy.yml` | push to `main`, manual | Tests → build backend image → Trivy (fails on fixable CRITICAL, SARIF to code scanning) → push `backend:<sha>` + `:latest` → deploy over SSH: ship compose file, set `BACKEND_TAG`, pull, migrate, swap, health check with auto-rollback → public smoke test. One deploy at a time. |
+| `codeql.yml` | PRs, `main`, weekly | CodeQL for Python and JS/TS. |
+| `scheduled-jobs.yml` | cron, manual | `retry-extractions` every 6 h, `check-overdue` daily 01:00 UTC, Postgres backup daily 02:30 UTC. |
 
-1. **Test** — reuses `test.yml` (backend lint, migrations, pytest; frontend lint, types, tests, build)
-2. **Build** — builds the backend image locally, scans it with Trivy (fails on fixable CRITICAL; full results go to GitHub code scanning), then pushes `backend:<sha>` and `backend:latest` to GHCR. The frontend ships via Vercel, so no frontend image is built.
-3. **Deploy** — one at a time (`deploy-production` concurrency group, `production` environment). Over SSH it copies `docker-compose.prod.yml`, pins `BACKEND_TAG=<sha>` in the server's `.env`, pulls, runs `alembic upgrade head` with the new image **before** swapping containers, starts the stack, and waits up to 60s for `localhost:8000/api/health`. If that fails it rolls the backend back to the image that was running before and fails the job.
-
-### 8.1 Required GitHub Secrets
-
-**GitHub → Settings → Secrets → Actions:**
+### 8.1 Required GitHub secrets
 
 | Secret | Value |
 |---|---|
-| `ORACLE_HOST` | Oracle VM public IP |
-| `ORACLE_USER` | SSH user (`ubuntu` or `opc`) |
-| `ORACLE_SSH_KEY` | Contents of your CI SSH private key |
+| `AWS_HOST` | EC2 Elastic IP or `api.youto.app` (no secret = deploy is skipped) |
+| `AWS_USER` | `ubuntu` |
+| `AWS_SSH_KEY` | private key whose public half is in `~/.ssh/authorized_keys` on the server |
+| `CRON_SECRET` | same value as `CRON_SECRET` in the server's `.env` |
 
-### 8.2 Generate CI SSH Key
+### 8.2 CI SSH key
 
 ```bash
-# On your local machine
-ssh-keygen -t ed25519 -C "github-ci" -f ~/.ssh/youto_ci
-
-# Add public key to Oracle VM
-ssh ubuntu@YOUR_ORACLE_IP "echo '$(cat ~/.ssh/youto_ci.pub)' >> ~/.ssh/authorized_keys"
-
-# Paste the private key into ORACLE_SSH_KEY GitHub secret
-cat ~/.ssh/youto_ci
+ssh-keygen -t ed25519 -C "youto-ci" -f ~/.ssh/youto_ci -N ""
+ssh-copy-id -i ~/.ssh/youto_ci.pub ubuntu@<elastic-ip>
+cat ~/.ssh/youto_ci   # paste into the AWS_SSH_KEY secret
 ```
 
 ---
 
 ## 9. Database Migrations
 
+The schema comes only from Alembic (root revision `0000_baseline`). The deploy runs `alembic upgrade head` with the new image before swapping containers, so routine releases need nothing by hand.
+
 ```bash
-# Local dev — create migration after changing a model
-cd backend
-alembic revision --autogenerate -m "describe your change"
-alembic upgrade head
+# Local dev — after changing a model
+cd backend && alembic revision --autogenerate -m "describe your change" && alembic upgrade head
 
-# On Oracle VM (manual)
-docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
-
-# Check current state
+# On the server
+cd ~/youto
 docker compose -f docker-compose.prod.yml exec backend alembic current
-
-# Roll back one step
 docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1
 ```
-
-> ✅ The CI/CD pipeline automatically runs `alembic upgrade head` after every deployment.
 
 ---
 
 ## 10. WebSockets in Production
 
-The app uses WebSockets for real-time features (live progress with friends).
-
-- Nginx in Section 5.2 already has the correct `Upgrade` and `Connection` headers.
-- Update any hardcoded WebSocket URLs in the frontend to use the env variable:
-
-```ts
-// ❌ Don't hardcode
-const ws = new WebSocket("ws://localhost:8000/api/ws/...");
-
-// ✅ Use env var
-const wsUrl = import.meta.env.VITE_API_URL.replace('https', 'wss').replace('http', 'ws');
-const ws = new WebSocket(`${wsUrl}/api/ws/...`);
-```
+The connection manager is in-process, so run a single uvicorn worker in a single backend container (the default). Nginx (§5.2) already forwards the `Upgrade`/`Connection` headers. Scaling out would need a shared pub/sub (e.g. Redis) for broadcasts.
 
 ---
 
-## 11. Production docker-compose Changes
+## 11. Production Compose File
 
-Key differences vs. development:
-
-| Setting | Dev | Production |
-|---|---|---|
-| Frontend service | ✅ Included | ❌ Removed (Netlify handles it) |
-| Backend command | `--reload` | `--workers 2` (no reload) |
-| PostgreSQL port exposed | `5433:5432` | Not exposed |
-| Redis port exposed | `6379:6379` | Not exposed |
-| Images | Built locally | Pulled from GHCR |
-| Log rotation | Not set | `max-size: 10m, max-file: 3` |
-
-### Full `docker-compose.prod.yml`
-
-Create this file at the repo root:
-
-```yaml
-# docker-compose.prod.yml — Backend services only (frontend is on Netlify)
-services:
-
-  # ── Database ───────────────────────────────────────────────────────────────
-  postgres:
-    image: postgres:16-alpine
-    container_name: youto-postgres
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: youto
-    # ✅ No external port — DB stays internal
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ── Cache ──────────────────────────────────────────────────────────────────
-  redis:
-    image: redis:7-alpine
-    container_name: youto-redis
-    # ✅ No external port — Redis stays internal
-    volumes:
-      - redis_data:/data
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ── Backend API ───────────────────────────────────────────────────────────
-  backend:
-    image: ghcr.io/cozyneurons/youto/backend:latest
-    container_name: youto-backend
-    ports:
-      - "8000:8000"
-    env_file:
-      - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/youto
-      REDIS_URL: redis://redis:6379
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    # ✅ --workers 2 instead of --reload for production
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ── Celery Worker ─────────────────────────────────────────────────────────
-  celery-worker:
-    image: ghcr.io/cozyneurons/youto/backend:latest
-    container_name: youto-celery
-    env_file:
-      - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/youto
-      REDIS_URL: redis://redis:6379
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
-    depends_on:
-      - redis
-      - postgres
-    command: celery -A app.tasks.extract_video.celery_app worker --loglevel=info --concurrency=2
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ── Celery Beat ───────────────────────────────────────────────────────────
-  celery-beat:
-    image: ghcr.io/cozyneurons/youto/backend:latest
-    container_name: youto-celery-beat
-    env_file:
-      - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/youto
-      REDIS_URL: redis://redis:6379
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
-    depends_on:
-      - redis
-      - postgres
-    command: celery -A app.tasks.extract_video.celery_app beat --loglevel=info
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-volumes:
-  postgres_data:
-  redis_data:
-```
-
-Start with:
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
+[`docker-compose.prod.yml`](../../docker-compose.prod.yml) is the only compose file production uses. It runs `postgres:16-alpine`, `redis:7-alpine`, and `ghcr.io/cozyneurons/youto/backend:${BACKEND_TAG:-latest}` on port 8000. Change it in the repo, not on the server: the next deploy overwrites the server copy.
 
 ---
 
 ## 12. Pre-Launch Checklist
 
-### Security
-- [ ] `SECRET_KEY` is a randomly generated 64-char hex string
-- [ ] PostgreSQL and Redis ports **not** exposed publicly in production compose
-- [ ] `.env` files confirmed NOT in Git (`git status`)
-- [ ] `ALLOWED_ORIGINS` contains only the production frontend URL
-- [ ] Production domain added to Google OAuth authorized origins in Google Cloud Console
-
-### Infrastructure
-- [ ] OCI Security List has ports 80 and 443 open
-- [ ] VM-level iptables rules set for ports 80 and 443
-- [ ] `sudo nginx -t` passes with no errors
-- [ ] SSL cert issued successfully by Certbot
-- [ ] DNS propagated: `dig api.yourdomain.com` returns VM IP
-
-### Application
-- [ ] `GET https://api.yourdomain.com/api/health` → `{"status":"ok"}`
-- [ ] API docs load at `https://api.yourdomain.com/docs`
-- [ ] Frontend loads at `https://yourdomain.com`
-- [ ] "Sign in with Google" works on production domain
-- [ ] Can create a course and mark a lesson as complete
-- [ ] Celery processes tasks: `docker compose logs -f celery-worker`
-
-### CI/CD
-- [ ] GitHub Secrets `ORACLE_HOST`, `ORACLE_USER`, `ORACLE_SSH_KEY` are set
-- [ ] Push to `main` triggers workflow and deploys successfully
+- [ ] `.env` on the server has a real `SECRET_KEY` (≥ 32 chars), `CRON_SECRET`, and strong `POSTGRES_PASSWORD`.
+- [ ] Security group: 80/443 open, 22 restricted, 8000 closed.
+- [ ] Elastic IP attached; `api.youto.app` resolves to it; certbot certificate issued.
+- [ ] GitHub secrets from §8.1 are set; branch ruleset on `main` requires `backend-checks` and `frontend-checks`.
+- [ ] `ALLOWED_ORIGINS` includes the production frontend origins.
+- [ ] Vercel env vars set; Google OAuth client lists the production and preview origins.
+- [ ] A manual run of each `scheduled-jobs.yml` job succeeds.
 
 ---
 
 ## 13. Monitoring & Maintenance
 
 ```bash
-# View live logs — all services
-docker compose logs -f
+cd ~/youto
+C="docker compose -f docker-compose.prod.yml"
 
-# Specific service
-docker compose logs -f backend
-docker compose logs -f celery-worker
+$C ps                              # status
+$C logs -f --tail 100 backend      # live backend logs
+docker stats --no-stream           # CPU / memory
+df -h /                            # disk (backups live in ~/youto/backups)
+ls -lh backups | tail              # last backups (7-day retention)
 
-# Check container health and status
-docker compose ps
-docker stats --no-stream
-
-# Database backup
-docker compose exec postgres pg_dump -U postgres youto > backup_$(date +%Y%m%d).sql
-
-# Restore from backup
-cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d youto
-
-# Manual update (or let CI/CD handle it)
-git pull origin main
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
-
-# Renew SSL manually (auto-renew is enabled via systemd timer)
-sudo certbot renew --force-renewal
-sudo systemctl reload nginx
+# Restore a backup (stops writes first)
+$C stop backend
+gunzip -c backups/youto_YYYYMMDD_HHMMSS.sql.gz | $C exec -T postgres psql -U "$POSTGRES_USER" -d youto
+$C start backend
 ```
+
+Health: `https://api.youto.app/api/health`. A failed deploy or a failed scheduled job sends GitHub's usual workflow-failure email.
 
 ---
 
@@ -640,12 +380,13 @@ sudo systemctl reload nginx
 sed -i '/^BACKEND_TAG=/d' .env && echo "BACKEND_TAG=<full commit SHA>" >> .env
 docker compose -f docker-compose.prod.yml pull backend && docker compose -f docker-compose.prod.yml up -d backend
 
-# Option 2 — Roll back last DB migration
+# Option 2 — roll back the last DB migration
 docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1
 
-# Option 3 — Restore from DB backup
-cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d youto
+# Option 3 — restore from a backup (see §13)
 ```
+
+A deploy whose health check fails rolls the backend back to the previous image automatically. The job still fails, so you'll see it.
 
 ---
 
@@ -656,10 +397,10 @@ cat backup_YYYYMMDD.sql | docker compose exec -T postgres psql -U postgres -d yo
 | Frontend (prod) | `https://youto.app` |
 | Backend API (prod) | `https://api.youto.app` |
 | API Docs (Swagger) | `https://api.youto.app/docs` |
-| Health Check | `https://api.yourdomain.com/api/health` (`https://api.youto.app/api/health`) |
+| Health Check | `https://api.youto.app/api/health` |
 | Frontend (local) | `http://localhost:5173` |
 | Backend (local) | `http://localhost:8000` |
-| View all logs | `docker compose logs -f` |
+| View all logs (server) | `docker compose -f docker-compose.prod.yml logs -f` |
 | Restart everything | `docker compose -f docker-compose.prod.yml up -d` |
 | Run DB migrations | `docker compose -f docker-compose.prod.yml exec backend alembic upgrade head` |
 
