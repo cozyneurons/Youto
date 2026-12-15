@@ -7,6 +7,7 @@ from app.middleware.auth_middleware import get_current_user
 from app.models.lesson import Lesson
 from app.models.user import User
 from app.schemas.lesson import LessonResponse
+from app.services.course_access import get_accessible_course, get_accessible_lesson
 from app.services.database import get_db
 from app.utils.logger import logger
 from app.services.llm_service import MIN_TRANSCRIPT_LEN, MIN_DESCRIPTION_LEN, MIN_TITLE_LEN
@@ -26,6 +27,7 @@ def get_course_lessons(
     current_user: User = Depends(get_current_user),
 ):
     """Return all lessons for a course sorted by order_index."""
+    get_accessible_course(db, course_id, current_user)
     return (
         db.query(Lesson)
         .filter(Lesson.course_id == course_id)
@@ -40,9 +42,7 @@ def get_lesson(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    lesson = db.query(Lesson).filter(Lesson.id == lesson_id).first()
-    if not lesson:
-        raise HTTPException(status_code=404, detail="Lesson not found")
+    lesson = get_accessible_lesson(db, lesson_id, current_user)
     return lesson
 
 
@@ -52,9 +52,7 @@ def get_lesson_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    lesson = db.query(Lesson).filter(Lesson.id == lesson_id).first()
-    if not lesson:
-        raise HTTPException(status_code=404, detail="Lesson not found")
+    lesson = get_accessible_lesson(db, lesson_id, current_user)
     return {"summary": lesson.summary or ""}
 
 
@@ -68,9 +66,7 @@ def generate_lesson_summary(
     On-demand AI summarization of a lesson's transcript.
     Enforces a safe max duration to prevent huge TPM hits on the LLM API.
     """
-    lesson = db.query(Lesson).filter(Lesson.id == lesson_id).first()
-    if not lesson:
-        raise HTTPException(status_code=404, detail="Lesson not found")
+    lesson = get_accessible_lesson(db, lesson_id, current_user)
 
     if not lesson.transcript and lesson.video_url:
         # If the background task hasn't finished or failed, try to fetch it synchronously

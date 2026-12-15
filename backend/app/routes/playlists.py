@@ -10,6 +10,7 @@ from app.models.lesson import Lesson
 from app.models.user import User
 from app.schemas.course import CourseDetailResponse, CourseResponse
 from app.schemas.playlist import PlaylistExtractRequest
+from app.services.course_access import get_accessible_course
 from app.services.database import get_db
 from app.services.redis_service import cache_curriculum, get_cached_curriculum
 from app.services.youtube_service import extract_playlist_info
@@ -139,7 +140,4 @@ def get_playlist(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    course = db.query(Course).filter(Course.id == playlist_id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
-    return course
+    return get_accessible_course(db, playlist_id, current_user)
