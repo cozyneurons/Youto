@@ -124,13 +124,19 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
                 ],
                 "_reddit_posts": reddit_posts,
             }
-        # No YouTube key either
-        return {
-            "error": "No API keys configured. Please add YOUTUBE_API_KEY (and optionally GEMINI_API_KEY) to your backend/.env file."
-        }
+        if not settings.YOUTUBE_API_KEY:
+            logger.warning("Recommendations need YOUTUBE_API_KEY (and optionally GEMINI_API_KEY)")
+            return {"error": "not_configured", "code": "not_configured"}
+        return {"error": "no_candidates", "code": "unavailable"}
+
+    if not yt_playlists:
+        # Without real candidates Gemini can only invent a playlist URL (COR-9).
+        logger.warning("No YouTube playlists found for topic='%s'; not asking Gemini", topic)
+        return {"error": "no_candidates", "code": "unavailable"}
 
     prompt = _build_prompt(topic, level, reddit_posts, yt_playlists)
 
+    raw_text = ""
     try:
         # Same model list + fallback as lesson summaries (settings.GEMINI_MODELS).
         raw_text = call_gemini(prompt).strip()
@@ -140,21 +146,24 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
         raw_text = re.sub(r"\s*```$", "", raw_text)
 
         recommendation = json.loads(raw_text)
+        if not isinstance(recommendation, dict):
+            raise ValueError("recommendation is not a JSON object")
         rec_url = recommendation.get("playlist_url", "")
 
-        # Validate that the recommended URL actually exists in the provided list
-        valid_urls = {p["playlist_url"] for p in yt_playlists}
-        if rec_url not in valid_urls and yt_playlists:
+        # The pick must be one of the YouTube results; take its URL and metadata from
+        # YouTube, never from Gemini. Fall back to the top result otherwise.
+        by_url = {p["playlist_url"]: p for p in yt_playlists}
+        if rec_url not in by_url:
             logger.warning(
                 "Gemini hallucinated a playlist URL: %s. Falling back to top YouTube result.",
                 rec_url,
             )
-            top = yt_playlists[0]
-            recommendation["playlist_url"] = top["playlist_url"]
-            recommendation["title"] = top["title"]
-            recommendation["channel"] = top["channel"]
-            recommendation["thumbnail"] = top["thumbnail"]
-            rec_url = top["playlist_url"]
+        pick = by_url.get(rec_url, yt_playlists[0])
+        recommendation["playlist_url"] = pick["playlist_url"]
+        recommendation["title"] = pick["title"]
+        recommendation["channel"] = pick["channel"]
+        recommendation["thumbnail"] = pick["thumbnail"]
+        rec_url = pick["playlist_url"]
 
         # Attach raw data for debugging / transparency
         # Filter the top pick out of alternatives to avoid duplication
@@ -163,12 +172,9 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
         ]
         recommendation["_reddit_posts"] = reddit_posts
         return recommendation
-    except json.JSONDecodeError:
-        logger.error("Gemini returned non-JSON: %s", raw_text[:500])
-        return {
-            "error": "Failed to parse Gemini response. Please try again.",
-            "_raw": raw_text[:500],
-        }
-    except Exception as exc:
-        logger.error("Gemini API call failed: %s", exc)
-        return {"error": str(exc)}
+    except ValueError:  # includes json.JSONDecodeError
+        logger.error("Gemini returned an unusable recommendation: %s", raw_text[:500])
+        return {"error": "bad_upstream_response", "code": "unavailable"}
+    except Exception:
+        logger.exception("Gemini API call failed")
+        return {"error": "unavailable", "code": "unavailable"}

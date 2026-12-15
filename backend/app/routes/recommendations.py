@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.middleware.auth_middleware import get_current_user
 from app.models.user import User
+from app.schemas.recommendation import RecommendationLevel
 from app.services import rate_limit
 from app.services.database import get_db
 from app.services.recommendation_service import get_recommendation
@@ -29,7 +30,10 @@ def recommend(
     topic: str = Query(
         ..., min_length=1, max_length=100, description="Learning topic, e.g. 'Python'"
     ),
-    level: str = Query("Beginner", description="Skill level: Beginner | Intermediate | Advanced"),
+    level: RecommendationLevel = Query(
+        RecommendationLevel.BEGINNER,
+        description="Skill level: Beginner | Intermediate | Advanced (case-insensitive)",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -37,6 +41,7 @@ def recommend(
     Return an AI-powered playlist recommendation based on Reddit sentiment + YouTube metadata.
     Responses are cached in Redis for 6 hours per topic+level combination.
     """
+    level = level.value
     cache_key = f"recs:{hashlib.md5(f'{topic.lower()}:{level.lower()}'.encode()).hexdigest()}"
 
     # Check cache first
@@ -56,8 +61,12 @@ def recommend(
     result = get_recommendation(topic, level)
 
     if "error" in result:
-        status = 424 if "API keys" in result["error"] else 503
-        raise HTTPException(status_code=status, detail=result["error"])
+        # Never cache errors, and never send upstream error text to the client.
+        if result.get("code") == "not_configured":
+            raise HTTPException(status_code=424, detail="Recommendations are not configured.")
+        raise HTTPException(
+            status_code=503, detail="Recommendation service is temporarily unavailable."
+        )
 
     # Cache the result
     cache_curriculum(cache_key, result, ttl=CACHE_TTL_RECOMMENDATIONS)
