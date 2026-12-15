@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import { recommendationService, type Recommendation } from "../services/recommendationService";
@@ -29,6 +29,16 @@ export default function DiscoverPage() {
   const [error, setError] = useState("");
   const [url, setUrl] = useState("");
   const navigate = useNavigate();
+  // Cancels the import's status polling when the user leaves the page (FE-7).
+  const importAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => () => importAbort.current?.abort(), []);
+
+  const startImport = () => {
+    importAbort.current?.abort();
+    importAbort.current = new AbortController();
+    return importAbort.current.signal;
+  };
 
   const isBusy = busyAction !== null;
   const isLoading = busyAction === "search";
@@ -54,16 +64,19 @@ export default function DiscoverPage() {
   const handleImport = async () => {
     if (isBusy || !recommendation?.playlist_url) return;
     setBusyAction("import_rec");
+    const signal = startImport();
     try {
-      const course = await uploadService.extractPlaylist(recommendation.playlist_url);
+      const course = await uploadService.extractPlaylist(recommendation.playlist_url, { signal });
+      if (signal.aborted) return;
       navigate(`/course/${course.id}`);
     } catch (err: any) {
+      if (signal.aborted) return;
       setError(
         err.response?.data?.detail ||
           "Failed to import this playlist. Try pasting the URL directly."
       );
     } finally {
-      setBusyAction(null);
+      if (!signal.aborted) setBusyAction(null);
     }
   };
 
@@ -98,17 +111,20 @@ export default function DiscoverPage() {
     }
 
     setBusyAction("import_url");
+    const signal = startImport();
     try {
-      const course = await uploadService.extractPlaylist(url.trim());
+      const course = await uploadService.extractPlaylist(url.trim(), { signal });
+      if (signal.aborted) return;
       navigate(`/course/${course.id}`);
     } catch (err: any) {
+      if (signal.aborted) return;
       setError(
         err.response?.data?.detail ||
           err.message ||
           "Failed to extract playlist. Try a different URL."
       );
     } finally {
-      setBusyAction(null);
+      if (!signal.aborted) setBusyAction(null);
     }
   };
 

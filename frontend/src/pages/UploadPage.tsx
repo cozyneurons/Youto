@@ -12,11 +12,14 @@ export default function UploadPage() {
   const navigate = useNavigate();
   const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMounted = useRef(true);
+  // Cancels the import's status polling when the user leaves the page (FE-7).
+  const importAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
     isMounted.current = true;
     return () => {
       isMounted.current = false;
+      importAbort.current?.abort();
       if (navigationTimer.current) clearTimeout(navigationTimer.current);
     };
   }, []);
@@ -32,8 +35,11 @@ export default function UploadPage() {
     }
 
     setIsLoading(true);
+    importAbort.current?.abort();
+    const controller = new AbortController();
+    importAbort.current = controller;
     try {
-      const course = await uploadService.extractPlaylist(url);
+      const course = await uploadService.extractPlaylist(url, { signal: controller.signal });
       if (!isMounted.current) return;
       setIsSuccess(true);
       navigationTimer.current = setTimeout(() => navigate(`/course/${course.id}`), 1500);
