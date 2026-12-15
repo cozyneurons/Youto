@@ -26,6 +26,7 @@ class Limit:
 # Login is keyed by email: behind the Nginx/Docker proxy the client IP is not
 # reliable, and per-account limits are what stop password guessing.
 LOGIN = Limit("login", max_hits=10, window_seconds=15 * 60)
+SIGNUP = Limit("signup", max_hits=5, window_seconds=60 * 60)
 GENERATE_SUMMARY = Limit("generate-summary", max_hits=20, window_seconds=60 * 60)
 RECOMMENDATIONS = Limit("recommendations", max_hits=10, window_seconds=60 * 60)
 PLAYLIST_EXTRACT = Limit("playlist-extract", max_hits=10, window_seconds=60 * 60)

@@ -14,7 +14,7 @@ from app.services.google_oauth_service import (
 )
 from app.services.auth_service import (
     hash_password,
-    verify_password,
+    verify_login_password,
     create_access_token,
     create_refresh_token,
     verify_token,
@@ -41,6 +41,7 @@ router = APIRouter()
 @router.post("/signup", response_model=TokenResponse)
 def signup(payload: UserCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """Create a new user account and return JWT tokens."""
+    rate_limit.enforce(rate_limit.SIGNUP, payload.email.strip().lower())
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -70,7 +71,9 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
     """Authenticate a user and return JWT tokens."""
     rate_limit.enforce(rate_limit.LOGIN, payload.email.strip().lower())
     user = db.query(User).filter(User.email == payload.email).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    # Always run one bcrypt check, whether or not the account exists (SEC-8).
+    password_ok = verify_login_password(payload.password, user.password_hash if user else None)
+    if not user or not password_ok:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     return TokenResponse(

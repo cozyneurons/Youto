@@ -1,11 +1,13 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from datetime import datetime
 
 
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str
-    name: str | None = None
+    # Bounds apply to new passwords only; UserLogin stays unbounded so existing
+    # accounts with shorter passwords can still sign in.
+    password: str = Field(min_length=8, max_length=128)
+    name: str | None = Field(None, max_length=100)
 
 
 class UserLogin(BaseModel):
