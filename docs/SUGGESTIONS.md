@@ -64,8 +64,8 @@ This document captures prioritized improvements identified during the SDLC audit
     - Already merged into `main` (safe to delete): `backup`, `feature/course-sharing` (and their `origin/*` remotes).
     - Unmerged (review before deleting): `chore/remove-click-effect`, `origin/feature/doco`, `origin/copilot/fix-backend-tests-job`.
 
-13. **Add `LICENSE`, `CHANGELOG.md`, and semantic version tags**
-    - Add a root `LICENSE` file (e.g., MIT) if keeping the repository public, and tag releases (`v1.0.0`, `v1.1.0`) with a `CHANGELOG.md`.
+13. **Add `CHANGELOG.md` and semantic version tags**
+    - `LICENSE` is done (all rights reserved, Dec 2026). Still open: tag releases (`v1.0.0`, `v1.1.0`) with a `CHANGELOG.md`.
 
-14. **Clean up remaining legacy sections in [`PRODUCTION_GUIDE.md`](./deployment/PRODUCTION_GUIDE.md)**
-    - Sections 4–14 still contain July 2026 Oracle Cloud VM and Celery examples below the updated overview; replace them with the current AWS EC2 + Nginx + Vercel instructions when revising the ops runbook.
+14. **~~Clean up remaining legacy sections in [`PRODUCTION_GUIDE.md`](./deployment/PRODUCTION_GUIDE.md)~~ (Completed Dec 2026)**
+    - Sections 3–14 now describe AWS EC2 + Nginx + Vercel.

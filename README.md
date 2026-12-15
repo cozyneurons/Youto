@@ -78,14 +78,15 @@ flowchart TD
 ### 1. Clone & configure env
 
 ```bash
-git clone <repo>
-cd youtube-course-converter
+git clone https://github.com/cozyneurons/Youto.git
+cd Youto
 
-# Set up root and backend environment variables for Docker Compose
-cp .env.example .env
+# Dev compose reads API keys from backend/.env only
 cp backend/.env.example backend/.env
-# Edit .env and backend/.env — fill in YOUTUBE_API_KEY, GEMINI_API_KEY, and SECRET_KEY
+# Edit backend/.env — fill in YOUTUBE_API_KEY, GEMINI_API_KEY, GROQ_API_KEY
 ```
+
+The dev stack (`docker-compose.yml`) is local-only. It hardcodes throwaway Postgres credentials (`postgres`/`postgres`) and sets `DATABASE_URL`, `REDIS_URL` and `APP_ENV=development` itself, so you don't need a root `.env`. The root `.env` (from the root `.env.example`) is only for `docker-compose.prod.yml` on the server.
 
 ### 2. Start all services with Docker Compose
 
@@ -129,7 +130,10 @@ python -m venv .venv
 source .venv/bin/activate  # or .venv\Scripts\activate on Windows
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env — set DATABASE_URL, REDIS_URL, etc.
+# Edit .env — the defaults point at Postgres on localhost:5432 and Redis on localhost:6379.
+# If Postgres comes from `make up`, use port 5433 instead:
+#   DATABASE_URL=postgresql://postgres:postgres@localhost:5433/youto
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -145,22 +149,31 @@ npm run dev
 
 ## Environment Variables
 
-### Project Root (`.env`) for Docker Compose
+Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils/logger.py`). Put them in `backend/.env` for local development, or in the server's root `.env` for production. Both `.env.example` files list every variable.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/youto` |
-| `REDIS_URL` | Redis connection string | `redis://localhost:6379` |
+| `DATABASE_URL` | PostgreSQL URL. Dev compose sets `…@postgres:5432/youto` (container network). Running the backend on your host against `make up`'s Postgres means `localhost:5433`. Prod compose builds it from `POSTGRES_*` | `postgresql://postgres:postgres@localhost:5432/youto` |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Prod compose only (root `.env`) | *(required in production)* |
+| `REDIS_URL` | Redis URL (compose sets `redis://redis:6379`) | `redis://localhost:6379` |
 | `APP_ENV` | `production` enforces secret checks at startup; `development` / `test` relax them | `production` |
 | `SECRET_KEY` | JWT signing secret. Outside development/test, startup fails if it is a placeholder or shorter than 32 characters | *(required)* |
+| `ALGORITHM` / `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | JWT settings | `HS256` / `60` / `30` |
 | `CRON_SECRET` | Secret for `/api/cron/*`, sent as the `X-Cron-Secret` header. Must differ from `SECRET_KEY` | *(empty: cron endpoints return 503)* |
-| `YOUTUBE_API_KEY` | YouTube Data API v3 Key | *(required for Discover page)* |
+| `YOUTUBE_API_KEY` | YouTube Data API v3 key | *(required for Discover page)* |
+| `YOUTUBE_COOKIES_PATH` | Path to a Netscape `cookies.txt` for yt-dlp / transcripts (optional) | *(empty)* |
 | `GEMINI_API_KEY` | Google Gemini API key | *(required for summaries and AI recommendations)* |
-| `GEMINI_MODELS` | Gemini models tried in order for summaries and recommendations (comma-separated) | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-flash-latest,gemini-3.5-flash` |
+| `GEMINI_MODELS` | Gemini models tried in order (comma-separated or JSON list) | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-flash-latest,gemini-3.5-flash` |
+| `GROQ_API_KEY` | Groq API key for playlist phase grouping | *(empty: grouping falls back)* |
 | `GROQ_MODEL` | Groq model for playlist phase grouping | `llama-3.1-8b-instant` |
 | `GOOGLE_CLIENT_ID` | Client ID for Google OAuth login verification | *(required for Google OAuth)* |
-| `VITE_GOOGLE_CLIENT_ID` | Client ID for Google OAuth login button | *(required in frontend .env)* |
-| `ALLOWED_ORIGINS` | CORS origins (JSON array) | `["http://localhost:5173"]` |
+| `ALLOWED_ORIGINS` | CORS origins, as a JSON array or comma-separated list | `https://youto.app`, `https://www.youto.app`, `http://localhost:5173`, `http://localhost:3000` |
+| `CORS_ORIGIN_REGEX` | Extra origins by regex (empty disables) | this project's Vercel previews: `^https://youto-[a-z0-9-]+-cozyneurons-projects\.vercel\.app$` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL` | Outgoing email (welcome, course completed, overdue). Empty host disables sending | *(empty)* / `587` / … / `noreply@youto.app` |
+| `LOG_FORMAT` | `json` for structured logs, anything else for text | `text` |
+| `LOG_LEVEL` | Python log level | `INFO` |
+
+Frontend (`frontend/.env`, or Vercel env vars): `VITE_API_URL` (backend base URL) and `VITE_GOOGLE_CLIENT_ID` (Google OAuth button).
 
 ## Architecture & Documentation
 
@@ -170,3 +183,7 @@ npm run dev
 - **Engineering Suggestions**: [Suggestions](./docs/SUGGESTIONS.md)
 - **Contributing & Security**: [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md)
 - **Changelog / Progress**: [Progress](./docs/Progress.md)
+
+## License
+
+Copyright (c) 2026 cozyneurons. All rights reserved. See [LICENSE](./LICENSE). The code is public to read, but no reuse is permitted without permission.

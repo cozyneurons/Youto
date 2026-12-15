@@ -45,13 +45,13 @@ Each item = one small PR with a regression test where applicable.
 - [x] Schedule the cron endpoints (GitHub Actions `schedule` or EC2 crontab) and the `scripts/backup_postgres.sh` backups.
 
 ## P3: Docs & hygiene
-- [ ] README: `cd youtube-course-converter` → `cd Youto`.
-- [ ] README env table: `DATABASE_URL` default/port differs between local (5433 host) and the compose network. Document both, and add the missing `GROQ_API_KEY`, `YOUTUBE_COOKIES_PATH`, `SMTP_*`, `LOG_FORMAT`, `LOG_LEVEL`.
-- [ ] README tells you to fill root `.env` for Docker Compose, but dev compose ignores `POSTGRES_*` and hardcodes the password, which contradicts the CONTRIBUTING "no hardcoded passwords" rule. Pick one approach.
-- [ ] `backend/.env.example` lacks `LOG_FORMAT`/`LOG_LEVEL`. `ALLOWED_ORIGINS` in docs says "JSON array" but comma-separated also works.
-- [ ] `docs/SUGGESTIONS.md` links a non-existent `devops.md`. `docs/Progress.md` still describes the Render deployment as current.
-- [ ] `docs/deployment/PRODUCTION_GUIDE.md` sections 4–14 still describe Oracle Cloud + Celery (already noted in SUGGESTIONS). Rewrite them for EC2 + Nginx + Vercel.
-- [ ] Add `LICENSE` (pending choice of license).
-- [ ] Remove the empty `middleware/cors_middleware.py`.
-- [ ] `tasks/generate_summaries.py` is never called. `tasks/send_notifications.py` is unused too, but can be reused for the "SMTP to BackgroundTasks" P1 item.
-- [ ] CORS `allow_origin_regex` accepts any `*.vercel.app` origin. Not exploitable today (bearer tokens, no cookies) but narrow it to this project's preview domain.
+- [x] README: `cd youtube-course-converter` → `cd Youto`.
+- [x] README env table: `DATABASE_URL` default/port differs between local (5433 host) and the compose network. Document both, and add the missing `GROQ_API_KEY`, `YOUTUBE_COOKIES_PATH`, `SMTP_*`, `LOG_FORMAT`, `LOG_LEVEL`.
+- [x] README tells you to fill root `.env` for Docker Compose, but dev compose ignores `POSTGRES_*` and hardcodes the password, which contradicts the CONTRIBUTING "no hardcoded passwords" rule. Pick one approach.
+- [x] `backend/.env.example` lacks `LOG_FORMAT`/`LOG_LEVEL`. `ALLOWED_ORIGINS` in docs says "JSON array" but comma-separated also works.
+- [x] `docs/SUGGESTIONS.md` links a non-existent `devops.md`. `docs/Progress.md` still describes the Render deployment as current.
+- [x] `docs/deployment/PRODUCTION_GUIDE.md` sections 4–14 still describe Oracle Cloud + Celery (already noted in SUGGESTIONS). Rewrite them for EC2 + Nginx + Vercel.
+- [x] Add `LICENSE` (pending choice of license).
+- [x] Remove the empty `middleware/cors_middleware.py`.
+- [x] `tasks/generate_summaries.py` is never called. `tasks/send_notifications.py` is unused too, but can be reused for the "SMTP to BackgroundTasks" P1 item.
+- [x] CORS `allow_origin_regex` accepts any `*.vercel.app` origin. Not exploitable today (bearer tokens, no cookies) but narrow it to this project's preview domain.
