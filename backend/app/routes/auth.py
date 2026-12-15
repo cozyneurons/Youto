@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ from app.schemas.user import (
     UserResponse,
     TokenResponse,
     GoogleOAuthRequest,
+    LogoutRequest,
     RefreshRequest,
     RefreshTokenResponse,
 )
@@ -114,9 +115,10 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="User no longer exists")
 
     # Mark the old refresh token as consumed
-    from app.config import settings
-
-    revoke_refresh_token(jti, ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    try:
+        revoke_refresh_token(jti, ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    except RedisUnavailableError:
+        raise HTTPException(status_code=503, detail="Service unavailable for token validation")
 
     return RefreshTokenResponse(
         access_token=create_access_token({"sub": str(user.id)}),
@@ -166,10 +168,27 @@ def google_oauth(payload: GoogleOAuthRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/logout")
-def logout(current_user: User = Depends(get_current_user)):
-    """Log out — client should discard tokens. Optionally blacklist in Redis."""
-    # TODO: Optionally blacklist the token in Redis for strict revocation
-    return {"message": "Logged out successfully"}
+def logout(payload: LogoutRequest | None = Body(default=None)):
+    """Revoke the caller's refresh token so it can't mint new access tokens.
+
+    Authorized by possession of the refresh token itself, so logout still works
+    after the access token has expired. Access tokens stay valid until they expire
+    (``ACCESS_TOKEN_EXPIRE_MINUTES``); the client discards them.
+    """
+    message = {"message": "Logged out successfully"}
+    if payload is None or not payload.refresh_token:
+        return message
+
+    token_data = verify_token(payload.refresh_token)
+    if not token_data or token_data.get("type") != "refresh" or not token_data.get("jti"):
+        # Expired or malformed: nothing usable to revoke.
+        return message
+
+    try:
+        revoke_refresh_token(token_data["jti"], ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    except RedisUnavailableError:
+        raise HTTPException(status_code=503, detail="Could not revoke session, please retry")
+    return message
 
 
 @router.get("/me", response_model=UserResponse)

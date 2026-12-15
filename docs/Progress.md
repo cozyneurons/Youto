@@ -78,3 +78,7 @@
 - **Issue**: `config.py` fell back to a well-known `SECRET_KEY`, so a deployment that forgot to set it would sign JWTs with a public key.
 - **Fix**: New `APP_ENV` setting (default `production`). Outside `development`/`test`, startup now fails if `SECRET_KEY` is the old default or an `.env.example` placeholder, is shorter than 32 characters, or equals `CRON_SECRET`. Dev compose and `backend/.env.example` set `APP_ENV=development`, and CI/pytest set `APP_ENV=test`. Tests in `backend/tests/test_config.py`.
 - **Ops**: Before deploying, confirm the EC2 root `.env` has a random `SECRET_KEY` of at least 32 characters, or the backend container will not start.
+
+## 13. Auth: Logout Revokes the Refresh Token (Dec 2026)
+- **Issue**: `POST /api/auth/logout` did nothing server-side, so a stolen 30-day refresh token kept working after the user logged out. `revoke_refresh_token` also failed silently when Redis was down.
+- **Fix**: `/api/auth/logout` now takes an optional `{"refresh_token": ...}` body and revokes its `jti` in Redis. It is authorized by the refresh token itself, so it works after the access token has expired, and an empty body is still accepted for older clients. If Redis is down it returns 503 instead of pretending, and `/refresh` returns 503 in the same case. The frontend (`authService.logout`, `authStore.logout`) sends the stored refresh token before clearing local storage. Access tokens remain valid until they expire (`ACCESS_TOKEN_EXPIRE_MINUTES`). Tests in `backend/tests/test_auth.py` and `frontend/src/__tests__/authStore.test.ts`.
