@@ -48,6 +48,10 @@ def recommend(
     # Only cache misses reach the LLM, so only they count against the quota.
     rate_limit.enforce(rate_limit.RECOMMENDATIONS, str(current_user.id))
 
+    # get_current_user's query left a transaction open on this shared session; end it
+    # so the pooled connection isn't held during Reddit/YouTube/Gemini calls (COR-2).
+    db.rollback()
+
     # Generate fresh recommendation
     result = get_recommendation(topic, level)
 

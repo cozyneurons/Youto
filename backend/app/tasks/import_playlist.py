@@ -17,6 +17,9 @@ def import_playlist_task(course_id: int, url: str, cache_key: str) -> None:
         course = db.query(Course).filter(Course.id == course_id).first()
         if not course:
             return
+        # End the read transaction: yt-dlp and Groq below can take minutes, and the
+        # pooled connection must not sit idle in a transaction meanwhile (COR-2).
+        db.commit()
         try:
             videos = import_playlist_into_course(db, course, url)
         except Exception:

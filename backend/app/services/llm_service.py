@@ -36,7 +36,7 @@ METADATA_SUMMARY_PROMPT = (
     "Video Overview / Description:\n{description}"
 )
 
-# Content thresholds shared with routes/lessons.py
+# Content thresholds shared with services/summary_service.py
 MIN_TRANSCRIPT_LEN = 50
 MIN_DESCRIPTION_LEN = 20
 MIN_TITLE_LEN = 3
