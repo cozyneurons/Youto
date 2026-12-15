@@ -6,10 +6,8 @@ This document captures prioritized improvements identified during the SDLC audit
 
 ## High Priority — Production Reliability & Security
 
-1. **Schedule a production caller for cron recovery endpoints**
-   - `POST /api/cron/retry-extractions` and `POST /api/cron/check-overdue` (header `X-Cron-Secret: <CRON_SECRET>`) are implemented in [`backend/app/main.py`](../backend/app/main.py), but no active cron job or external scheduler is configured in the repository/deployment yet.
-   - Until scheduled (via EC2 `crontab` or an external service like `cron-job.org`, see `devops.md`), failed/interrupted `BackgroundTasks` extractions are not retried automatically across container restarts.
-   - Example caller: `curl -fsS -X POST -H "X-Cron-Secret: $CRON_SECRET" https://api.youto.app/api/cron/retry-extractions`.
+1. **~~Schedule a production caller for cron recovery endpoints~~ (Done Dec 2026)**
+   - `.github/workflows/scheduled-jobs.yml` calls both endpoints. Needs the `CRON_SECRET` repository secret (same value as the server's `.env`).
 
 2. **Enable GitHub Branch Protection on `main`**
    - In **GitHub → Settings → Branches**, add a branch protection rule for `main`:
@@ -17,8 +15,8 @@ This document captures prioritized improvements identified during the SDLC audit
      - Require status checks to pass (`backend-checks`, `frontend-checks`).
      - Disallow direct force pushes.
 
-3. **Schedule the PostgreSQL backup script on EC2**
-   - [`scripts/backup_postgres.sh`](../scripts/backup_postgres.sh) is ready in the repo (compressed `pg_dump` with 7-day retention); schedule it in EC2 `crontab` (e.g., daily at `02:00 UTC`) and optionally sync backups off-host to S3.
+3. **~~Schedule the PostgreSQL backup script on EC2~~ (Done Dec 2026)**
+   - `scheduled-jobs.yml` runs `scripts/backup_postgres.sh` on the server daily at 02:30 UTC. Next: sync `backups/` off-host (S3).
 
 4. **Remove temporary EC2 `./app` bind mount & verify GitHub AWS Secrets**
    - Ensure `AWS_HOST`, `AWS_USER`, and `AWS_SSH_KEY` are configured in **GitHub → Settings → Secrets → Actions** so the `deploy` job in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) executes instead of skipping.

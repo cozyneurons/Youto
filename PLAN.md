@@ -41,8 +41,8 @@ Each item = one small PR with a regression test where applicable.
 - [x] Stop building and pushing the unused frontend image (frontend ships via Vercel), or document why it's needed.
 - [x] Make Trivy blocking for CRITICAL (`exit-code: 1`) and upload SARIF to code scanning. Scan before pushing: today `:latest` is pushed first, then scanned.
 - [x] Add a coverage floor (`--cov-fail-under`) and `oxlint --deny-warnings` once the 12 warnings are fixed.
-- [ ] Add a CodeQL workflow (Python + JS).
-- [ ] Schedule the cron endpoints (GitHub Actions `schedule` or EC2 crontab) and the `scripts/backup_postgres.sh` backups.
+- [x] Add a CodeQL workflow (Python + JS).
+- [x] Schedule the cron endpoints (GitHub Actions `schedule` or EC2 crontab) and the `scripts/backup_postgres.sh` backups.
 
 ## P3: Docs & hygiene
 - [ ] README: `cd youtube-course-converter` → `cd Youto`.
