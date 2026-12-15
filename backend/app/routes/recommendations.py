@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.middleware.auth_middleware import get_current_user
 from app.models.user import User
+from app.services import rate_limit
 from app.services.database import get_db
 from app.services.recommendation_service import get_recommendation
 from app.services.redis_service import cache_curriculum, get_cached_curriculum
@@ -40,6 +41,9 @@ def recommend(
     if cached:
         logger.info("Serving recommendation from cache for topic='%s'", topic)
         return {**cached, "_cached": True}
+
+    # Only cache misses reach the LLM, so only they count against the quota.
+    rate_limit.enforce(rate_limit.RECOMMENDATIONS, str(current_user.id))
 
     # Generate fresh recommendation
     result = get_recommendation(topic, level)

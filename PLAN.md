@@ -9,8 +9,8 @@ Each item = one small PR with a regression test where applicable.
 - [x] **Cron secret = JWT signing key in the query string:** `/api/cron/*?token=<SECRET_KEY>` leaks the signing key into proxy and access logs, and anyone holding it can forge tokens. Add a separate `CRON_SECRET` sent in an `X-Cron-Secret` header, compared with `hmac.compare_digest`.
 - [x] **Google OAuth audience bypass:** if `tokeninfo` returns 5xx, the `aud` check is skipped and the token is still accepted via `userinfo`, so a token issued to another Google client logs in. Fail closed on any non-200.
 - [x] **Insecure default `SECRET_KEY`:** `config.py` falls back to a known string. Refuse to start when it's the default or shorter than 32 characters (outside tests).
-- [ ] **Unmetered LLM spend:** any user can call `generate-summary` on any lesson repeatedly. Add the access check plus per-user rate limiting (Redis).
-- [ ] **No rate limit on login or recommendations:** `/api/auth/login` allows unlimited password guesses, and `/api/recommendations` calls the LLM for any free-text `topic` (and an unvalidated `level`, so the cache can be bypassed). Rate-limit both per user/IP and restrict `level` to an enum.
+- [x] **Unmetered LLM spend:** any user can call `generate-summary` on any lesson repeatedly. Add the access check plus per-user rate limiting (Redis).
+- [ ] **No rate limit on login or recommendations:** (rate limits done in `services/rate_limit.py`; still open: restrict `level` to an enum) `/api/auth/login` allows unlimited password guesses, and `/api/recommendations` calls the LLM for any free-text `topic` (and an unvalidated `level`, so the cache can be bypassed). Rate-limit both per user/IP and restrict `level` to an enum.
 - [x] **Logout does nothing:** revoke the refresh token's `jti` on `/api/auth/logout` (the client sends its refresh token).
 
 ## P1: Correctness

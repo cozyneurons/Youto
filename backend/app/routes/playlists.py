@@ -10,6 +10,7 @@ from app.models.lesson import Lesson
 from app.models.user import User
 from app.schemas.course import CourseDetailResponse, CourseResponse
 from app.schemas.playlist import PlaylistExtractRequest
+from app.services import rate_limit
 from app.services.course_access import get_accessible_course
 from app.services.database import get_db
 from app.services.redis_service import cache_curriculum, get_cached_curriculum
@@ -39,6 +40,9 @@ def extract_playlist(
         existing = db.query(Course).filter(Course.id == cached.get("course_id")).first()
         if existing:
             return existing
+
+    # Only real extractions (yt-dlp + LLM) count against the quota.
+    rate_limit.enforce(rate_limit.PLAYLIST_EXTRACT, str(current_user.id))
 
     # ── Extract via yt-dlp ───────────────────────────────────────────────────
     try:
