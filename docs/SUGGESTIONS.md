@@ -43,6 +43,7 @@ This document captures prioritized improvements identified during the SDLC audit
    - **Trivy**: Switch `exit-code: '0'` to `'1'` in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) once base-image CRITICAL/HIGH CVEs are resolved.
    - **Dependency audits**: Remove `continue-on-error: true` on `pip-audit` and `npm audit` in [`.github/workflows/test.yml`](../.github/workflows/test.yml) after resolving existing advisories (`npm audit fix` in `frontend/`).
    - **Coverage gate**: Add `--cov-fail-under=70` to `pytest` in CI once test coverage reaches baseline.
+   - **Dependabot PR triage**: Initial Dependabot PRs opened on `0193397` (including `passlib-1.9.6`, `jsdom-31.2.0`, `oxlint-1.97.0`, etc.) failed `backend-checks` because they branched before `test_youtube_service.py` was formatted (`83fd8e4`), before `passlib` was removed (`e9b2f94`), and before `build-and-deploy.yml` `secrets` guard was fixed (`e9b2f94`). Close `passlib` PRs and rebase/recreate remaining Dependabot PRs on `main` (`@dependabot rebase`).
 
 8. **Expand test coverage (Backend WebSockets + Frontend E2E)**
    - Add WebSocket room tests (`backend/app/routes/ws.py`), unit tests for `llm_service.py`'s Gemini model fallback chain, and Playwright E2E smoke tests covering login, playlist import, and summary generation.

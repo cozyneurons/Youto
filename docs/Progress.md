@@ -38,3 +38,21 @@
 - Reorganized root markdown specifications into `docs/architecture/`, `docs/deployment/`, and `docs/Progress.md`.
 - Removed stale local artifacts (`backend/celerybeat-schedule`, `backend/test.db`, `.qodo/`, cache directories).
 - Added [`docs/SDLC_SETUP.md`](./SDLC_SETUP.md), [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`SECURITY.md`](../SECURITY.md), and GitHub PR/Issue templates.
+
+
+## 7. SDLC Standardization, CI/CD Repair & Runtime Modernization (Dec 2026)
+- **Linting, Formatting & Pre-Commit Gates**:
+  - Added [`backend/pyproject.toml`](../backend/pyproject.toml) (Ruff, pytest, coverage, mypy), split dev tools into [`backend/requirements-dev.txt`](../backend/requirements-dev.txt), and removed unused imports/extraneous f-strings across `backend/`.
+  - Added Prettier (`.prettierrc`, `.prettierignore`, `format` / `format:check`) and [`.pre-commit-config.yaml`](../.pre-commit-config.yaml) (`pre-commit-hooks`, `gitleaks`, `ruff`, `ruff-format`, `oxlint`, `prettier`; `check-json` excludes `frontend/tsconfig*.json`).
+- **Testing & PostgreSQL CI**:
+  - Added shared [`backend/tests/conftest.py`](../backend/tests/conftest.py), expanded CRUD/sharing/progress/notes/playlist/cron/logger/config tests (`28` backend tests total), and added Vitest + React Testing Library (`frontend/vitest.config.ts`, `frontend/src/__tests__/`, `12` frontend tests).
+  - Updated [`.github/workflows/test.yml`](../.github/workflows/test.yml) to run `alembic upgrade head` + `pytest --cov=app` against an ephemeral PostgreSQL 16 service using passwordless `POSTGRES_HOST_AUTH_METHOD: trust` (eliminating CI generic-password false positives in GitGuardian).
+- **CI/CD Consolidation, Dependabot & Deploy Fix**:
+  - Consolidated `Build & Deploy` to call `uses: ./.github/workflows/test.yml`, pinned `aquasecurity/trivy-action@v0.36.0`, and added [`.github/dependabot.yml`](../.github/dependabot.yml).
+  - Fixed a silent workflow-parser failure present in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) since `a829207` (`secrets.AWS_HOST` in job-level `deploy.if` is invalid in GitHub Actions) by replacing it with a `check_secrets` step output guard.
+- **Auth & Framework Modernization**:
+  - Migrated password hashing in [`backend/app/services/auth_service.py`](../backend/app/services/auth_service.py) from unmaintained `passlib` to `bcrypt` directly (with explicit 72-byte UTF-8 slicing) and removed `passlib` from `backend/requirements.txt`.
+  - Replaced deprecated `@app.on_event("startup")` in [`backend/app/main.py`](../backend/app/main.py) with an async `lifespan` context manager, and migrated [`backend/app/config.py`](../backend/app/config.py) to Pydantic v2 `SettingsConfigDict` + `@field_validator`s.
+- **Developer Experience & Operations**:
+  - Added root [`Makefile`](../Makefile), [`scripts/backup_postgres.sh`](../scripts/backup_postgres.sh), and optional `LOG_FORMAT=json` / `LOG_LEVEL` support in [`backend/app/utils/logger.py`](../backend/app/utils/logger.py).
+  - Removed the temporary `./app:/app/app` bind mount from [`docker-compose.prod.yml`](../docker-compose.prod.yml).
