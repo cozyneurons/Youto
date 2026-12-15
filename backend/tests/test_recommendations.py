@@ -54,6 +54,22 @@ def test_level_is_case_insensitive(auth_client, no_cache, monkeypatch):
     assert seen == ["Advanced"]
 
 
+def test_topic_line_breaks_are_stripped(auth_client, no_cache, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        "app.routes.recommendations.get_recommendation",
+        lambda topic, level: seen.append(topic) or {"playlist_url": "x"},
+    )
+    resp = auth_client.get("/api/recommendations/?topic=py%0AFAKE%20LOG%20LINE")
+    assert resp.status_code == 200
+    assert seen == ["py FAKE LOG LINE"]
+
+
+def test_blank_topic_after_stripping_is_rejected(auth_client, no_cache):
+    resp = auth_client.get("/api/recommendations/?topic=%0A%0D")
+    assert resp.status_code == 422
+
+
 def test_gemini_failure_is_generic_and_not_cached(auth_client, no_cache, upstream, monkeypatch):
     def boom(prompt):
         raise RuntimeError("secret-internal-detail")

@@ -42,6 +42,10 @@ def recommend(
     Responses are cached in Redis for 6 hours per topic+level combination.
     """
     level = level.value
+    # Strip line breaks so a crafted topic can't forge log lines (CodeQL log injection).
+    topic = topic.replace("\r", " ").replace("\n", " ").strip()
+    if not topic:
+        raise HTTPException(status_code=422, detail="Topic must not be empty.")
     cache_key = f"recs:{hashlib.md5(f'{topic.lower()}:{level.lower()}'.encode()).hexdigest()}"
 
     # Check cache first
