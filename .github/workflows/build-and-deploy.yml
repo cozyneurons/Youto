@@ -20,12 +20,17 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: cozyneurons/youto
 
+# Least privilege by default; jobs that need more ask for it.
+permissions:
+  contents: read
+
 jobs:
   # A manual run (rollback) may only deploy from main, so a branch can't change the
   # deploy script that runs with production secrets.
   refuse-non-main:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: |
           echo "::error::Build & Deploy only runs from main (got $GITHUB_REF)"
@@ -40,6 +45,7 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -48,11 +54,11 @@ jobs:
       BACKEND_IMAGE: ghcr.io/cozyneurons/youto/backend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Build into the local Docker daemon only; nothing is pushed until the scan passes.
       - name: Build backend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./backend
           load: true
@@ -61,7 +67,7 @@ jobs:
 
       # ── Security Scan (Trivy) ────────────────────────────────────────────────
       - name: Trivy report (SARIF, all severities)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
           format: 'sarif'
@@ -71,14 +77,14 @@ jobs:
           vuln-type: 'os,library'
 
       - name: Upload Trivy results to code scanning
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always()
         with:
           sarif_file: 'trivy-backend.sarif'
           category: 'trivy-backend'
 
       - name: Trivy gate (fail on fixable CRITICAL)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
           format: 'table'
@@ -88,7 +94,7 @@ jobs:
           severity: 'CRITICAL'
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -108,6 +114,7 @@ jobs:
       !cancelled() && github.ref == 'refs/heads/main' && (needs.build.result == 'success' ||
       (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     environment: production
     permissions:
       contents: read
@@ -145,7 +152,7 @@ jobs:
 
       - name: Checkout compose file
         if: steps.check_secrets.outputs.enabled == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: docker-compose.prod.yml
           sparse-checkout-cone-mode: false
@@ -157,11 +164,14 @@ jobs:
 
       - name: Deploy to EC2 via SSH
         if: steps.check_secrets.outputs.enabled == 'true'
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
         with:
           host: ${{ secrets.AWS_HOST }}
           username: ${{ secrets.AWS_USER }}
           key: ${{ secrets.AWS_SSH_KEY }}
+          # Pins the server's host key. Empty (secret unset) means no check, as before.
+          fingerprint: ${{ secrets.AWS_HOST_FINGERPRINT }}
+          command_timeout: 30m
           script: |
             set -e
             cd /home/ubuntu/youto
@@ -246,7 +256,10 @@ jobs:
       - name: Smoke test — health check
         if: steps.check_secrets.outputs.enabled == 'true'
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors \
-            https://api.youto.app/api/health \
-            && echo "✅ HTTPS Health check passed" \
-            || (echo "❌ Health check failed" && exit 1)
+          if curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors \
+            https://api.youto.app/api/health; then
+            echo "✅ HTTPS Health check passed"
+          else
+            echo "❌ Health check failed"
+            exit 1
+          fi

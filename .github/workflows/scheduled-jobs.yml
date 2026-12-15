@@ -27,6 +27,7 @@ jobs:
       github.event.schedule == '0 */6 * * *' || github.event.schedule == '0 1 * * *' ||
       inputs.job == 'retry-extractions' || inputs.job == 'check-overdue'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Call cron endpoint
         env:
@@ -47,6 +48,7 @@ jobs:
   backup:
     if: github.event.schedule == '30 2 * * *' || inputs.job == 'backup'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check deployment secrets
         id: check_secrets
@@ -60,7 +62,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: scripts/backup_postgres.sh
           sparse-checkout-cone-mode: false
@@ -70,11 +72,14 @@ jobs:
         run: echo "b64=$(base64 -w0 scripts/backup_postgres.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Run backup on EC2
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
         with:
           host: ${{ secrets.AWS_HOST }}
           username: ${{ secrets.AWS_USER }}
           key: ${{ secrets.AWS_SSH_KEY }}
+          # Pins the server's host key. Empty (secret unset) means no check, as before.
+          fingerprint: ${{ secrets.AWS_HOST_FINGERPRINT }}
+          command_timeout: 30m
           script: |
             set -e
             cd /home/ubuntu/youto
