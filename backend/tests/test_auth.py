@@ -43,3 +43,15 @@ def test_login_wrong_password(client):
     assert signup_resp.status_code == 200
     resp = client.post("/api/auth/login", json={"email": "wp@example.com", "password": "wrong999"})
     assert resp.status_code == 401
+
+
+def test_password_helpers_handle_malformed_and_long_inputs():
+    from app.services.auth_service import hash_password, verify_password
+
+    long_pw = "a" * 100
+    hashed = hash_password(long_pw)
+    assert hashed.startswith("$2")
+    assert verify_password(long_pw, hashed) is True
+    assert verify_password("wrong", hashed) is False
+    assert verify_password("any", "not-a-valid-hash") is False
+    assert verify_password("", hashed) is False

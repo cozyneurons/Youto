@@ -1,25 +1,33 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import bcrypt
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-
 # ── Password helpers ─────────────────────────────────────────────────────────
 
+
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    """Hash a password with bcrypt, capping at bcrypt's 72-byte input limit."""
+    pw_bytes = password.encode("utf-8")[:72]
+    return bcrypt.hashpw(pw_bytes, bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    """Verify a plaintext password against a stored bcrypt hash."""
+    if not plain or not hashed:
+        return False
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8")[:72], hashed.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
 
 
 # ── Token helpers ────────────────────────────────────────────────────────────
+
 
 def create_access_token(data: dict) -> str:
     payload = data.copy()
@@ -27,8 +35,6 @@ def create_access_token(data: dict) -> str:
     payload.update({"exp": expire, "type": "access"})
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
-
-import uuid
 
 def create_refresh_token(data: dict) -> str:
     payload = data.copy()

@@ -28,9 +28,8 @@ This document captures prioritized improvements identified during the SDLC audit
 
 ## Medium Priority — Code Quality, Tooling & Testing
 
-5. **Replace `passlib` with `bcrypt` directly (or `pwdlib`)**
-   - `passlib==1.7.4` is unmaintained, emits Python 3.12+ `crypt` deprecation warnings, and fails with `ValueError: password cannot be longer than 72 bytes` if `bcrypt >= 4.1` is installed locally instead of the pinned `bcrypt==4.0.1`.
-   - Migrating `hash_password` / `verify_password` in `backend/app/services/auth_service.py` to use `bcrypt` directly removes that version constraint.
+5. **~~Replace `passlib` with `bcrypt` directly~~ (Completed)**
+   - Migrated `hash_password` and `verify_password` in `backend/app/services/auth_service.py` to use `bcrypt` directly and removed unmaintained `passlib==1.7.4` from `backend/requirements.txt`.
 
 6. **Enforce `ruff format --check` across all of `backend/app/`**
    - CI currently enforces `ruff check app tests` and `ruff format --check tests`.

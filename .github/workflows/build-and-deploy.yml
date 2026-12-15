@@ -80,13 +80,25 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    if: ${{ secrets.AWS_HOST != '' }}
     permissions:
       contents: read
       packages: read
 
     steps:
+      - name: Check deployment secrets
+        id: check_secrets
+        env:
+          AWS_HOST: ${{ secrets.AWS_HOST }}
+        run: |
+          if [ -n "$AWS_HOST" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "AWS_HOST secret not set — skipping EC2 deploy"
+          fi
+
       - name: Deploy to EC2 via SSH
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.AWS_HOST }}
@@ -113,6 +125,7 @@ jobs:
 
       # ── Deployment Smoke Test ──────────────────────────────────────────────
       - name: Smoke test — health check
+        if: steps.check_secrets.outputs.enabled == 'true'
         run: |
           echo "Waiting 15s for containers to stabilise..."
           sleep 15
