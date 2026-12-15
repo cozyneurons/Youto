@@ -10,11 +10,27 @@ on:
         description: "Backend image tag to deploy (a full commit SHA from an earlier build)"
         required: true
 
+# One run at a time, in order. A run never cancels the one in progress; if several
+# queue up, GitHub keeps only the newest pending run (it deploys the latest main).
+concurrency:
+  group: build-deploy-main
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: cozyneurons/youto
 
 jobs:
+  # A manual run (rollback) may only deploy from main, so a branch can't change the
+  # deploy script that runs with production secrets.
+  refuse-non-main:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Build & Deploy only runs from main (got $GITHUB_REF)"
+          exit 1
+
   # ── Test & Quality Gates (reuses test.yml) ─────────────────────────────────
   test:
     if: github.event_name == 'push'
@@ -89,14 +105,10 @@ jobs:
     needs: build
     # Runs after a successful build, or on its own for a manual rollback.
     if: >-
-      !cancelled() && (needs.build.result == 'success' ||
+      !cancelled() && github.ref == 'refs/heads/main' && (needs.build.result == 'success' ||
       (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
     runs-on: ubuntu-latest
     environment: production
-    # One deploy at a time, in order; a newer one waits instead of racing.
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
     permissions:
       contents: read
       packages: read
@@ -175,23 +187,36 @@ jobs:
               sed -i '/^BACKEND_TAG=/d' .env
               echo "BACKEND_TAG=$1" >> .env
             }
-            set_tag "$TAG"
-            $COMPOSE pull
 
-            # Migrate with the new image BEFORE swapping containers. Skipped on a
-            # manual rollback: older code can't upgrade to a newer head. Downgrade
-            # by hand first if the rollback crosses a migration.
+            # Pull only the backend: pulling postgres/redis could move their tags and
+            # recreate the database container as a side effect of a deploy.
+            # BACKEND_TAG from the environment overrides the value in .env.
+            BACKEND_TAG="$TAG" $COMPOSE pull backend
+
+            # Migrate with the new image BEFORE swapping containers and before .env
+            # records the new tag, so a failed migration leaves the server as it was.
+            # Skipped on a manual rollback: older code can't upgrade to a newer head.
+            # Downgrade by hand first if the rollback crosses a migration.
             if [ "$ROLLBACK" != true ]; then
-              $COMPOSE run --rm backend alembic upgrade head
+              BACKEND_TAG="$TAG" $COMPOSE run --rm backend alembic upgrade head
             fi
 
+            set_tag "$TAG"
             $COMPOSE up -d --remove-orphans
 
             health() {
               # A plain loop, because curl --retry doesn't retry the "empty reply"
               # docker-proxy returns while uvicorn is still starting.
+              # /api/ready checks the database; images that predate it answer 404,
+              # so fall back to /api/health to keep rollbacks to them working.
               for i in $(seq 1 20); do
-                if curl --fail --silent --max-time 3 http://localhost:8000/api/health; then
+                code=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+                  --max-time 3 http://127.0.0.1:8000/api/ready || true)
+                if [ "$code" = 200 ]; then
+                  return 0
+                fi
+                if [ "$code" = 404 ] && \
+                  curl --fail --silent --max-time 3 http://127.0.0.1:8000/api/health; then
                   return 0
                 fi
                 sleep 3
@@ -214,7 +239,8 @@ jobs:
             fi
 
             echo "Deployed backend:$TAG"
-            docker image prune -f
+            # Old backend images pile up (one per deploy); keep the last week's.
+            docker image prune -af --filter "until=168h" || true
 
       # ── Deployment Smoke Test ──────────────────────────────────────────────
       - name: Smoke test — health check
