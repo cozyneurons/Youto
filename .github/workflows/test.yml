@@ -186,3 +186,16 @@ jobs:
       - name: Container logs
         if: always()
         run: docker logs api 2>&1 | tail -50 || true
+
+  # Shell scripts that run on the production host (backups).
+  scripts-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh scripts/tests/*.sh scripts/tests/fake-*
+
+      - name: Backup script tests
+        run: bash scripts/tests/test_backup_postgres.sh

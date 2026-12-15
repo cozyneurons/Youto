@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Stand-in for `docker compose -f FILE exec -T postgres ...` used by test_backup_postgres.sh.
+#   FAKE_DUMP_FAIL=1  pg_dump writes a few bytes, then fails (like a dropped connection)
+#   FAKE_TOC_EMPTY=1  pg_restore -l lists nothing (an unreadable or empty archive)
+set -euo pipefail
+args="$*"
+case "${args}" in
+  *pg_dump*)
+    if [[ "${FAKE_DUMP_FAIL:-0}" == 1 ]]; then
+      printf 'PGDMP-partial'
+      echo "pg_dump: error: connection lost" >&2
+      exit 1
+    fi
+    printf 'PGDMP-fake-archive\n'
+    ;;
+  *"pg_restore -l"*)
+    cat > /dev/null
+    if [[ "${FAKE_TOC_EMPTY:-0}" != 1 ]]; then
+      echo "3350; 0 16390 TABLE DATA public users postgres"
+    fi
+    ;;
+  *)
+    echo "fake-docker: unexpected call: ${args}" >&2
+    exit 2
+    ;;
+esac

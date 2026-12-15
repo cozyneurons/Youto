@@ -87,5 +87,10 @@ jobs:
             echo "${{ steps.script.outputs.b64 }}" | base64 -d > scripts/backup_postgres.sh
             chmod +x scripts/backup_postgres.sh
             ./scripts/backup_postgres.sh
-            ls -lh backups | tail -3
+            ls -lh backups | tail -4
             df -h / | tail -1
+            used=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+            if [ "$used" -ge 85 ]; then
+              echo "Disk is ${used}% full on the server; free space before backups start failing"
+              exit 1
+            fi
