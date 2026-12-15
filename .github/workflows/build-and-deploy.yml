@@ -139,9 +139,18 @@ jobs:
             # Run DB migrations
             $COMPOSE exec -T backend alembic upgrade head
 
-            # Fail here, with logs, if the backend isn't answering on the host port
-            if ! curl --fail --silent --retry 10 --retry-delay 3 --retry-connrefused \
-                http://localhost:8000/api/health; then
+            # Wait up to 60s for the backend on the host port; fail with logs if it never answers.
+            # A plain loop, because curl --retry doesn't retry the "empty reply" that
+            # docker-proxy returns while uvicorn is still starting.
+            healthy=false
+            for i in $(seq 1 20); do
+              if curl --fail --silent --max-time 3 http://localhost:8000/api/health; then
+                healthy=true
+                break
+              fi
+              sleep 3
+            done
+            if [ "$healthy" != true ]; then
               $COMPOSE ps
               $COMPOSE logs --tail 50 backend
               exit 1
