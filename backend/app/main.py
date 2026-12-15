@@ -1,8 +1,11 @@
-from fastapi import BackgroundTasks, Depends, FastAPI
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 from app.config import settings
 from app.middleware.cron_auth import require_cron_secret
 from app.middleware.error_handler import add_error_handlers
+from app.services import health_service
+from app.services.database import get_db
 
 # Import all models so SQLAlchemy relationships resolve (schema is managed by Alembic)
 import app.models  # noqa: F401
@@ -76,6 +79,14 @@ app.include_router(ws.router, prefix="/api/ws", tags=["websockets"])
 @app.api_route("/api/health", methods=["GET", "HEAD"], tags=["health"])
 def health():
     return {"status": "ok"}
+
+
+@app.api_route("/api/ready", methods=["GET", "HEAD"], tags=["health"])
+def ready(db: Session = Depends(get_db)):
+    """Readiness probe for deploys: the DB is reachable and has a migration stamp."""
+    if not health_service.is_ready(db):
+        raise HTTPException(status_code=503, detail="Service not ready")
+    return {"status": "ready"}
 
 
 @app.post("/api/cron/check-overdue", tags=["cron"], dependencies=[Depends(require_cron_secret)])
