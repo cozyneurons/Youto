@@ -20,7 +20,11 @@ This document captures prioritized improvements identified during the SDLC audit
 3. **Schedule the PostgreSQL backup script on EC2**
    - [`scripts/backup_postgres.sh`](../scripts/backup_postgres.sh) is ready in the repo (compressed `pg_dump` with 7-day retention); schedule it in EC2 `crontab` (e.g., daily at `02:00 UTC`) and optionally sync backups off-host to S3.
 
-4. **Optional: Enable YouTube cookie-based caption extraction**
+4. **Remove temporary EC2 `./app` bind mount & verify GitHub AWS Secrets**
+   - Ensure `AWS_HOST`, `AWS_USER`, and `AWS_SSH_KEY` are configured in **GitHub → Settings → Secrets → Actions** so the `deploy` job in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) executes instead of skipping.
+   - Once CI pushes the updated GHCR backend image, remove the temporary `./app:/app/app` bind mount from `/home/ubuntu/youto/docker-compose.yml` on EC2 (it has already been removed from [`docker-compose.prod.yml`](../docker-compose.prod.yml)), run `docker compose pull backend && docker compose up -d --force-recreate backend`, and delete the old `/home/ubuntu/youto/app` copy so container updates come cleanly from GHCR.
+
+6. **Optional: Enable YouTube cookie-based caption extraction**
    - AWS datacenter IPs are blocked from unauthenticated YouTube caption scraping; the app currently falls back to YouTube Data API v3 descriptions and lesson titles for AI summaries.
    - If full transcripts are desired, export a burner-account Netscape `cookies.txt`, mount it into `youto-backend`, and set `YOUTUBE_COOKIES_PATH`.
 
@@ -46,9 +50,9 @@ This document captures prioritized improvements identified during the SDLC audit
 9. **Resolve existing frontend `oxlint` warnings**
    - `npm run lint` currently passes with `0` errors and `12` warnings (`react-hooks/exhaustive-deps`, `no-unused-vars`, `no-useless-escape`). Clean those up and add `--deny-warnings` in CI.
 
-10. **Modernize FastAPI & Pydantic v2 patterns**
-    - Replace deprecated `@app.on_event("startup")` in [`backend/app/main.py`](../backend/app/main.py) with an async `lifespan` context manager.
-    - Replace Pydantic v1 `class Config` in `backend/app/config.py` with `SettingsConfigDict`.
+11. **~~Modernize FastAPI & Pydantic v2 patterns~~ (Completed)**
+    - Replaced deprecated `@app.on_event("startup")` in [`backend/app/main.py`](../backend/app/main.py) with an async `lifespan` context manager.
+    - Replaced Pydantic v1 `class Config` in [`backend/app/config.py`](../backend/app/config.py) with `SettingsConfigDict` and `@field_validator`s.
 
 ---
 
