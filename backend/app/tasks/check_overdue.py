@@ -12,19 +12,22 @@ def check_overdue_courses_task():
     try:
         today = date.today()
         # Find courses where deadline has passed
-        overdue_courses = db.query(Course).filter(
-            Course.deadline != None,
-            Course.deadline < today
-        ).all()
+        overdue_courses = (
+            db.query(Course).filter(Course.deadline != None, Course.deadline < today).all()
+        )
 
         for course in overdue_courses:
             # Check if there is already an unread overdue notification for this course
-            existing_notif = db.query(Notification).filter(
-                Notification.user_id == course.created_by,
-                Notification.course_id == course.id,
-                Notification.type == "overdue",
-                Notification.is_read == False
-            ).first()
+            existing_notif = (
+                db.query(Notification)
+                .filter(
+                    Notification.user_id == course.created_by,
+                    Notification.course_id == course.id,
+                    Notification.type == "overdue",
+                    Notification.is_read == False,
+                )
+                .first()
+            )
 
             if not existing_notif:
                 # Create a new notification
@@ -32,7 +35,7 @@ def check_overdue_courses_task():
                     user_id=course.created_by,
                     course_id=course.id,
                     type="overdue",
-                    message=f"Your course '{course.title}' is overdue!"
+                    message=f"Your course '{course.title}' is overdue!",
                 )
                 db.add(notif)
                 db.commit()

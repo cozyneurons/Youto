@@ -19,4 +19,8 @@ def is_valid_email(email: str) -> bool:
 
 def is_strong_password(password: str) -> bool:
     """Minimum 8 chars; at least one letter and one digit."""
-    return len(password) >= 8 and any(c.isalpha() for c in password) and any(c.isdigit() for c in password)
+    return (
+        len(password) >= 8
+        and any(c.isalpha() for c in password)
+        and any(c.isdigit() for c in password)
+    )

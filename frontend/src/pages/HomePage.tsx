@@ -132,8 +132,10 @@ export default function HomePage() {
   const handleDream = () => setDreamMode((d) => !d);
 
   useEffect(() => {
+    // auditTimer holds an interval id, not a DOM node, so the cleanup must read the latest value.
+    const timer = auditTimer;
     return () => {
-      if (auditTimer.current) clearInterval(auditTimer.current);
+      if (timer.current) clearInterval(timer.current);
     };
   }, []);
 

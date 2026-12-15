@@ -2,6 +2,7 @@
 YouTube playlist/video extraction using yt-dlp.
 No API key required — works with any public YouTube playlist URL.
 """
+
 from __future__ import annotations
 
 import re
@@ -44,9 +45,8 @@ def extract_playlist_info(url: str) -> Dict[str, Any]:
             video_id = entry.get("id", "")
             title = entry.get("title") or f"Video {idx + 1}"
             duration = entry.get("duration") or 0
-            thumbnail = (
-                entry.get("thumbnail")
-                or (f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg" if video_id else "")
+            thumbnail = entry.get("thumbnail") or (
+                f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg" if video_id else ""
             )
 
             videos.append(
@@ -72,6 +72,7 @@ def _find_cookies_file() -> str | None:
     """Find any available cookies.txt file for authenticated YouTube scraping."""
     import os
     from app.config import settings
+
     candidates = [
         getattr(settings, "YOUTUBE_COOKIES_PATH", None),
         os.getenv("YOUTUBE_COOKIES_PATH"),
@@ -97,7 +98,7 @@ def extract_video_metadata(url: str) -> Dict[str, Any]:
     import httpx
 
     video_id = extract_video_id_from_url(url)
-    
+
     if video_id and settings.YOUTUBE_API_KEY:
         try:
             api_url = f"https://www.googleapis.com/youtube/v3/videos?part=snippet&id={video_id}&key={settings.YOUTUBE_API_KEY}"
@@ -113,7 +114,7 @@ def extract_video_metadata(url: str) -> Dict[str, Any]:
                 }
         except Exception as e:
             logger.warning("YouTube Data API failed for %s: %s", video_id, e)
-            
+
     cookies_file = _find_cookies_file()
     ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True}
     if cookies_file:
@@ -136,26 +137,30 @@ def get_captions(video_id: str) -> str:
     cookies_file = _find_cookies_file()
     try:
         from youtube_transcript_api import YouTubeTranscriptApi
+
         kwargs = {}
         if cookies_file:
             kwargs["cookies"] = cookies_file
         transcript_list = YouTubeTranscriptApi.list_transcripts(video_id, **kwargs)
-        
+
         try:
-            transcript = transcript_list.find_transcript(['en', 'en-US', 'en-GB'])
+            transcript = transcript_list.find_transcript(["en", "en-US", "en-GB"])
         except Exception:
             first_available = next(iter(transcript_list))
-            transcript = first_available.translate('en')
+            transcript = first_available.translate("en")
 
         data = transcript.fetch()
-        text = " ".join([t['text'] for t in data if t.get('text')]).replace("\n", " ").strip()
+        text = " ".join([t["text"] for t in data if t.get("text")]).replace("\n", " ").strip()
         if text:
             return text
     except Exception as exc:
-        logger.warning("youtube-transcript-api failed for %s: %s. Attempting yt-dlp fallback...", video_id, exc)
+        logger.warning(
+            "youtube-transcript-api failed for %s: %s. Attempting yt-dlp fallback...", video_id, exc
+        )
         try:
             import yt_dlp
             import httpx
+
             ydl_opts = {
                 "quiet": True,
                 "no_warnings": True,
@@ -168,7 +173,9 @@ def get_captions(video_id: str) -> str:
             if cookies_file:
                 ydl_opts["cookiefile"] = cookies_file
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+                info = ydl.extract_info(
+                    f"https://www.youtube.com/watch?v={video_id}", download=False
+                )
                 info = info or {}
                 subs = (info.get("subtitles") or {}).get("en", [])
                 if not subs:
@@ -179,11 +186,16 @@ def get_captions(video_id: str) -> str:
                     if resp.status_code == 200 and resp.text:
                         data = resp.json()
                         events = data.get("events", [])
-                        text = " ".join(["".join([seg.get("utf8", "") for seg in ev.get("segs", [])]) for ev in events])
+                        text = " ".join(
+                            [
+                                "".join([seg.get("utf8", "") for seg in ev.get("segs", [])])
+                                for ev in events
+                            ]
+                        )
                         return text.replace("\n", " ").strip()
         except Exception as yt_exc:
             logger.error("yt-dlp fallback failed for %s: %s", video_id, yt_exc)
-            
+
         return ""
 
 

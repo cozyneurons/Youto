@@ -7,9 +7,11 @@ export function useProgress(courseId: number) {
   const { courseProgress, completedLessons, isLoading, fetchProgress, markComplete } =
     useProgressStore();
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (user && courseId) fetchProgress(user.id, courseId);
-  }, [user?.id, courseId]);
+    if (userId && courseId) fetchProgress(userId, courseId);
+  }, [userId, courseId, fetchProgress]);
 
   return { courseProgress, completedLessons, isLoading, markComplete };
 }

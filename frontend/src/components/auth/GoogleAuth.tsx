@@ -14,7 +14,7 @@ export default function GoogleAuth() {
       try {
         await loginWithGoogle(tokenResponse.access_token);
         navigate(from, { replace: true });
-      } catch (e) {
+      } catch {
         // Error is handled in the store
       }
     },

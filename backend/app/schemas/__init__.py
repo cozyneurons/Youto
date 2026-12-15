@@ -11,10 +11,19 @@ from app.schemas.progress import (
 from app.schemas.playlist import PlaylistExtractRequest
 
 __all__ = [
-    "BaseResponse", "TimestampMixin",
-    "UserCreate", "UserLogin", "UserResponse", "TokenResponse",
+    "BaseResponse",
+    "TimestampMixin",
+    "UserCreate",
+    "UserLogin",
+    "UserResponse",
+    "TokenResponse",
     "LessonResponse",
-    "CourseCreate", "CourseResponse", "CourseDetailResponse",
-    "ProgressResponse", "ProgressUpdate", "WatchTimeUpdate", "CourseProgressResponse",
+    "CourseCreate",
+    "CourseResponse",
+    "CourseDetailResponse",
+    "ProgressResponse",
+    "ProgressUpdate",
+    "WatchTimeUpdate",
+    "CourseProgressResponse",
     "PlaylistExtractRequest",
 ]

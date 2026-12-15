@@ -1,4 +1,5 @@
 """AWS S3 service — optional stub for file/asset storage."""
+
 from app.utils.logger import logger
 
 

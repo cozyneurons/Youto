@@ -14,9 +14,11 @@ class Lesson(Base):
     video_url = Column(String)
     duration = Column(Integer)  # seconds
     transcript = Column(Text)
-    summary = Column(Text)      # Gemini-generated summary
-    phase = Column(String)      # Groq-generated course phase name
-    extraction_status = Column(String, default="pending")  # pending, processing, completed, failed, pending_retry
+    summary = Column(Text)  # Gemini-generated summary
+    phase = Column(String)  # Groq-generated course phase name
+    extraction_status = Column(
+        String, default="pending"
+    )  # pending, processing, completed, failed, pending_retry
     extraction_attempts = Column(Integer, default=0)
     extraction_error = Column(Text, nullable=True)
     processing_started_at = Column(DateTime, nullable=True)

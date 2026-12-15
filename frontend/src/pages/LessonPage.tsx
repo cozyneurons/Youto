@@ -19,7 +19,7 @@ function LinkifiedText({ text }: { text: string }) {
       {parts.map((part, i) => {
         if (part.match(urlRegex)) {
           // Remove trailing punctuation like periods, commas, or parentheses
-          const match = part.match(/^(.*?)([\.,!\)?\]]*)$/);
+          const match = part.match(/^(.*?)([.,!)?\]]*)$/);
           const cleanUrl = match ? match[1] : part;
           const trailing = match ? match[2] : "";
 

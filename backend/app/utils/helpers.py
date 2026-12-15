@@ -12,6 +12,7 @@ def format_duration(seconds: int) -> str:
 def extract_video_id(url: str) -> str:
     """Parse a YouTube video ID from any standard URL format."""
     import re
+
     m = re.search(r"(?:v=|youtu\.be/|embed/)([a-zA-Z0-9_-]{11})", url)
     return m.group(1) if m else ""
 

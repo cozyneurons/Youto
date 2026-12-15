@@ -9,6 +9,7 @@ from app.services.database import get_db
 
 router = APIRouter()
 
+
 @router.get("/", response_model=List[NotificationResponse])
 def get_notifications(
     unread: Optional[bool] = None,
@@ -18,7 +19,7 @@ def get_notifications(
     query = db.query(Notification).filter(Notification.user_id == current_user.id)
     if unread is not None:
         query = query.filter(Notification.is_read == (not unread))
-    
+
     return query.order_by(Notification.created_at.desc()).all()
 
 
@@ -28,14 +29,15 @@ def mark_notification_read(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    notification = db.query(Notification).filter(
-        Notification.id == notification_id,
-        Notification.user_id == current_user.id
-    ).first()
-    
+    notification = (
+        db.query(Notification)
+        .filter(Notification.id == notification_id, Notification.user_id == current_user.id)
+        .first()
+    )
+
     if not notification:
         raise HTTPException(status_code=404, detail="Notification not found")
-        
+
     notification.is_read = True
     db.commit()
     db.refresh(notification)

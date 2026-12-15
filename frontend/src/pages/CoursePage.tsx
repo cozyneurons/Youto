@@ -169,7 +169,7 @@ export default function CoursePage() {
         if (currentShareCourseId.current !== targetCourseId) return;
         setShareMessage("Link Copied!");
         setIsCopied(true);
-      } catch (clipErr) {
+      } catch {
         if (currentShareCourseId.current !== targetCourseId) return;
         setShareMessage(`Invite link generated: ${joinUrl} (copy manually)`);
       }
