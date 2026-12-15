@@ -89,8 +89,18 @@ def check_overdue():
 
 @app.post("/api/cron/retry-extractions", tags=["cron"], dependencies=[Depends(require_cron_secret)])
 def retry_extractions(background_tasks: BackgroundTasks):
-    """Trigger retry for failed video extractions. Requires the X-Cron-Secret header."""
+    """Retry failed video extractions and delete playlist imports that died mid-way.
+
+    Requires the X-Cron-Secret header.
+    """
+    from app.tasks.cleanup_imports import cleanup_stuck_imports
     from app.tasks.retry_extractions import retry_incomplete_extractions
 
+    removed = cleanup_stuck_imports()
     queued_count = retry_incomplete_extractions(background_tasks)
-    return {"status": "ok", "message": f"Queued {queued_count} lessons for retry"}
+    return {
+        "status": "ok",
+        "message": f"Queued {queued_count} lessons for retry; removed {removed} stuck imports",
+        "queued": queued_count,
+        "removed_imports": removed,
+    }

@@ -20,6 +20,7 @@ def cron_secret(monkeypatch):
     monkeypatch.setattr(settings, "CRON_SECRET", CRON_SECRET)
     monkeypatch.setattr("app.tasks.check_overdue.check_overdue_courses_task", lambda: None)
     monkeypatch.setattr("app.tasks.retry_extractions.retry_incomplete_extractions", lambda bg: 2)
+    monkeypatch.setattr("app.tasks.cleanup_imports.cleanup_stuck_imports", lambda: 1)
     return CRON_SECRET
 
 
@@ -50,6 +51,88 @@ def test_cron_endpoints_accept_valid_secret(client, cron_secret):
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert "2" in r2.json()["message"]
+    assert r2.json()["queued"] == 2
+    assert r2.json()["removed_imports"] == 1
+
+
+# ── Stuck playlist imports (COR-3) ───────────────────────────────────────────
+
+
+def _course_at(db, user, status, age):
+    from datetime import datetime, timezone
+
+    from app.models.course import Course
+
+    created = datetime.now(timezone.utc).replace(tzinfo=None) - age
+    course = Course(title=status, created_by=user.id, import_status=status, created_at=created)
+    db.add(course)
+    db.commit()
+    return course.id
+
+
+def test_cleanup_deletes_only_old_processing_imports(db_session, test_user, monkeypatch):
+    from datetime import timedelta
+
+    from app.models.course import Course
+    from app.models.notification import Notification
+    from app.tasks.cleanup_imports import cleanup_stuck_imports
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
+    stuck = _course_at(db_session, test_user, "processing", timedelta(minutes=31))
+    fresh = _course_at(db_session, test_user, "processing", timedelta(minutes=5))
+    ready = _course_at(db_session, test_user, "ready", timedelta(hours=2))
+    db_session.add(Notification(user_id=test_user.id, course_id=stuck, message="m", type="t"))
+    db_session.commit()
+
+    assert cleanup_stuck_imports() == 1
+
+    db_session.expire_all()
+    assert {c.id for c in db_session.query(Course)} == {fresh, ready}
+    assert db_session.query(Notification).count() == 0
+
+
+def test_cleanup_keeps_import_that_finishes_meanwhile(db_session, test_user, monkeypatch):
+    from datetime import timedelta
+
+    from app.models.course import Course
+    from app.tasks import cleanup_imports
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
+    course_id = _course_at(db_session, test_user, "processing", timedelta(hours=1))
+    real_delete = cleanup_imports._delete_if_still_processing
+
+    def finish_then_delete(db, ids):
+        other = TestingSessionLocal()
+        other.get(Course, course_id).import_status = "ready"
+        other.commit()
+        other.close()
+        return real_delete(db, ids)
+
+    monkeypatch.setattr(cleanup_imports, "_delete_if_still_processing", finish_then_delete)
+    assert cleanup_imports.cleanup_stuck_imports() == 0
+    db_session.expire_all()
+    assert db_session.get(Course, course_id) is not None
+
+
+def test_retry_cron_removes_stuck_imports(client, db_session, test_user, monkeypatch):
+    from datetime import timedelta
+
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setattr(settings, "CRON_SECRET", CRON_SECRET)
+    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr("app.tasks.retry_extractions.retry_incomplete_extractions", lambda bg: 0)
+    _course_at(db_session, test_user, "processing", timedelta(hours=3))
+
+    resp = client.post("/api/cron/retry-extractions", headers={"X-Cron-Secret": CRON_SECRET})
+    assert resp.status_code == 200
+    assert resp.json()["removed_imports"] == 1
+    from app.models.course import Course
+
+    db_session.expire_all()
+    assert db_session.query(Course).count() == 0
 
 
 @pytest.fixture()
