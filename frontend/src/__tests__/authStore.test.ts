@@ -52,6 +52,22 @@ describe("useAuthStore", () => {
     expect(ls.getRefreshToken()).toBe("refresh-xyz");
   });
 
+  it("persists tokens after signup so later requests are authenticated", async () => {
+    vi.spyOn(authService, "signup").mockResolvedValue({
+      access_token: "access-abc",
+      refresh_token: "refresh-xyz",
+      token_type: "bearer",
+      user: sampleUser,
+    });
+
+    await useAuthStore.getState().signup("learner@youto.app", "password123", "Learner");
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(ls.getToken()).toBe("access-abc");
+    expect(ls.getRefreshToken()).toBe("refresh-xyz");
+    expect(ls.getUser()?.email).toBe("learner@youto.app");
+  });
+
   it("clears state and localStorage on logout", async () => {
     const logoutSpy = vi.spyOn(authService, "logout").mockResolvedValue(undefined as never);
     ls.setToken("access-abc");
