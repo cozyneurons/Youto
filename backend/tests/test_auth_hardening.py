@@ -41,7 +41,13 @@ def test_signup_rejects_overlong_name(client):
 
 
 def test_login_still_accepts_existing_short_password(client, db_session):
-    db_session.add(User(email="old@example.com", password_hash=auth_service.hash_password("abc")))
+    db_session.add(
+        User(
+            email="old@example.com",
+            password_hash=auth_service.hash_password("abc"),
+            email_verified=True,
+        )
+    )
     db_session.commit()
     resp = client.post("/api/auth/login", json={"email": "old@example.com", "password": "abc"})
     assert resp.status_code == 200
@@ -80,7 +86,7 @@ def test_login_empty_password_runs_bcrypt(client, checkpw_calls):
     assert len(checkpw_calls) == 1
 
 
-def test_signup_is_limited_per_email(client, monkeypatch):
+def test_signup_is_limited_per_email(client, monkeypatch, outbox):
     hits: Counter = Counter()
 
     def fake_incr(key, window_seconds):
@@ -91,9 +97,9 @@ def test_signup_is_limited_per_email(client, monkeypatch):
     monkeypatch.setattr(rate_limit, "SIGNUP", rate_limit.Limit("signup", 2, 3600))
 
     body = {"email": "Spam@Example.com", "password": "password123"}
-    assert client.post("/api/auth/signup", json=body).status_code == 200
-    assert client.post("/api/auth/signup", json=body).status_code == 400  # already registered
+    assert client.post("/api/auth/signup", json=body).status_code == 202
+    assert client.post("/api/auth/signup", json=body).status_code == 202  # same answer again
     resp = client.post("/api/auth/signup", json={**body, "email": "spam@example.com"})
     assert resp.status_code == 429
     other = {"email": "other@example.com", "password": "password123"}
-    assert client.post("/api/auth/signup", json=other).status_code == 200
+    assert client.post("/api/auth/signup", json=other).status_code == 202

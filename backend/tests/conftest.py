@@ -105,3 +105,57 @@ def auth_client(test_user):
             yield test_client
     finally:
         app.dependency_overrides = previous_overrides
+
+
+@pytest.fixture()
+def outbox(monkeypatch):
+    """Capture account emails instead of sending them: a list of (kind, email, link)."""
+    sent: list[tuple[str, str, str]] = []
+    from app.services import account_service
+
+    monkeypatch.setattr(
+        account_service,
+        "send_verification_email",
+        lambda email, name, link: sent.append(("verify", email, link)),
+    )
+    monkeypatch.setattr(
+        account_service,
+        "send_password_reset_email",
+        lambda email, link: sent.append(("reset", email, link)),
+    )
+    monkeypatch.setattr(
+        account_service,
+        "send_account_exists_email",
+        lambda email, link: sent.append(("exists", email, link)),
+    )
+    monkeypatch.setattr(
+        account_service,
+        "send_welcome_email",
+        lambda email, name: sent.append(("welcome", email, "")),
+    )
+    return sent
+
+
+@pytest.fixture()
+def memory_rate_limit(monkeypatch):
+    """Per-test in-memory rate-limit counters, so a real Redis (as in CI) can't leak
+    counts between tests."""
+    from collections import Counter
+
+    from app.services import rate_limit
+
+    hits: Counter = Counter()
+
+    def fake_incr(key, window_seconds):
+        hits[key] += 1
+        return hits[key]
+
+    monkeypatch.setattr(rate_limit, "_incr_window", fake_incr)
+    return hits
+
+
+def token_from_link(link: str) -> str:
+    """The ``token`` query parameter of an emailed link."""
+    from urllib.parse import parse_qs, urlparse
+
+    return parse_qs(urlparse(link).query)["token"][0]
