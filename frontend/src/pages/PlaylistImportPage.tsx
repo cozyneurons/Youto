@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import { uploadService } from "../services/uploadService";
 import { useCourseStore } from "../store/courseStore";
+import { getErrorMessage } from "../utils/errors";
 
 export default function PlaylistImportPage() {
   const [searchParams] = useSearchParams();
@@ -44,16 +45,7 @@ export default function PlaylistImportPage() {
         }
       } catch (err: any) {
         if (isActive && err.name !== "CanceledError" && err.code !== "ERR_CANCELED") {
-          const detail = err.response?.data?.detail;
-          let errorMessage = "Failed to import playlist.";
-          if (typeof detail === "string") {
-            errorMessage = detail;
-          } else if (Array.isArray(detail)) {
-            errorMessage = detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
-          } else if (detail) {
-            errorMessage = JSON.stringify(detail);
-          }
-          setErrorMsg(errorMessage);
+          setErrorMsg(getErrorMessage(err, "Failed to import playlist."));
           timerId = setTimeout(() => navigate("/dashboard", { replace: true }), 3000);
         }
       }
