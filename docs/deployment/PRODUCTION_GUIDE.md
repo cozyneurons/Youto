@@ -22,6 +22,7 @@
 12. [Pre-Launch Checklist](#12-pre-launch-checklist)
 13. [Monitoring & Maintenance](#13-monitoring--maintenance)
 14. [Rollback Procedure](#14-rollback-procedure)
+15. [YouTube Cookies & Transcripts](#15-youtube-cookies--transcripts)
 
 ---
 
@@ -163,6 +164,7 @@ The production compose file reads this one file for both Compose interpolation (
 
 - `APP_ENV=production` (the default) refuses to start with a placeholder or <32-character `SECRET_KEY`, or with `CRON_SECRET` equal to `SECRET_KEY`.
 - `CRON_SECRET` must match the `CRON_SECRET` GitHub Actions secret used by `scheduled-jobs.yml`.
+- `YOUTUBE_COOKIES_PATH` is set by `docker-compose.prod.yml`; put the cookies file in `~/youto/secrets/` (§15), not in `.env`.
 - `BACKEND_TAG` is written by the deploy job (the deployed commit SHA). Don't edit it by hand except for a manual rollback (§14).
 
 ---
@@ -434,6 +436,46 @@ docker compose -f docker-compose.prod.yml exec backend alembic downgrade -1
 ```
 
 A deploy whose health check fails rolls the backend back to the previous image automatically. The job still fails, so you'll see it.
+
+---
+
+## 15. YouTube Cookies & Transcripts
+
+YouTube answers requests from cloud servers with "Sign in to confirm you're not a bot", so without cookies most lessons get no transcript. The fix costs nothing: cookies from a **throwaway** Google account (never your main one; YouTube can flag accounts used this way).
+
+**Export** (on your computer): sign in to the throwaway account in a private window, open youtube.com, export the cookies in Netscape format with an extension such as "Get cookies.txt LOCALLY", and close the window **without signing out** (signing out invalidates them). The file works like a password: never commit, upload or share it.
+
+**Install** (once, and again whenever they expire):
+
+```bash
+# From your computer:
+scp -i <key.pem> youtube_cookies.txt ubuntu@<server-ip>:~/youtube_cookies.txt
+
+# On the server: owned by the container's user (10001), readable by no one else.
+cd ~/youto
+sudo install -o 10001 -g 10001 -m 600 ~/youtube_cookies.txt secrets/youtube_cookies.txt
+rm ~/youtube_cookies.txt
+docker compose -f docker-compose.prod.yml up -d --force-recreate backend
+```
+
+The deploy job creates `~/youto/secrets` (mode 711) if it is missing. The directory is mounted read-only at `/run/youto-secrets`, and `YOUTUBE_COOKIES_PATH` points there. The backend copies the file to a private temp file because yt-dlp rewrites cookies as YouTube rotates them; a newly uploaded file replaces that copy on the next request.
+
+**Check one video, then backfill** (one video at a time, 20 s apart, stops after 3 blocked videos in a row; safe to stop and rerun):
+
+```bash
+C="docker compose -f docker-compose.prod.yml"
+$C exec -T backend python -m app.tasks.backfill_transcripts --limit 1
+nohup $C exec -T backend python -m app.tasks.backfill_transcripts --limit 500 > ~/backfill.log 2>&1 &
+tail -f ~/backfill.log
+```
+
+**Status of each lesson** (`lessons.extraction_status`): `completed` (transcript and timestamped `transcript_segments` saved), `no_transcript` (the video has no captions or is unavailable; not retried), `pending_retry` → `failed` after 3 attempts (YouTube blocked the request; `extraction_error` starts with `blocked:`). Coverage:
+
+```bash
+$C exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT extraction_status, count(*), count(transcript) AS with_transcript FROM lessons GROUP BY 1;"'
+```
+
+When most new lessons end up `failed` with `blocked:`, the cookies have expired: export and install them again.
 
 ---
 

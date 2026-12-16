@@ -163,7 +163,7 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `ALGORITHM` / `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | JWT settings | `HS256` / `60` / `30` |
 | `CRON_SECRET` | Secret for `/api/cron/*`, sent as the `X-Cron-Secret` header. Must differ from `SECRET_KEY` | *(empty: cron endpoints return 503)* |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 key | *(required for Discover page)* |
-| `YOUTUBE_COOKIES_PATH` | Path to a Netscape `cookies.txt` for yt-dlp / transcripts (optional) | *(empty)* |
+| `YOUTUBE_COOKIES_PATH` | Path to a Netscape `cookies.txt` from a throwaway YouTube account, used by yt-dlp for transcripts and metadata when YouTube blocks the server ("confirm you're not a bot"). Mounted read-only; the backend works on a private copy. Production sets it in `docker-compose.prod.yml` (see PRODUCTION_GUIDE §15) | *(empty)* |
 | `GEMINI_API_KEY` | Google Gemini API key | *(required for summaries and AI recommendations)* |
 | `GEMINI_MODELS` | Gemini models tried in order (comma-separated or JSON list) | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-flash-latest,gemini-3.5-flash` |
 | `GROQ_API_KEY` | Groq API key for playlist phase grouping | *(empty: grouping falls back)* |
