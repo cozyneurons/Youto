@@ -78,3 +78,5 @@ devops.md
 
 # === YouTube cookies (secrets) ===
 cookies*.txt
+*cookies*.txt
+secrets/

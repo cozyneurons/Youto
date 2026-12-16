@@ -15,5 +15,7 @@ dist/
 build/
 *.db
 cookies*.txt
+*cookies*.txt
 cookies/
+secrets/
 tests/
