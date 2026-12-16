@@ -445,7 +445,7 @@ YouTube answers requests from cloud servers with "Sign in to confirm you're not 
 
 **Export** (on your computer): sign in to the throwaway account in a private window, open youtube.com, export the cookies in Netscape format with an extension such as "Get cookies.txt LOCALLY", and close the window **without signing out** (signing out invalidates them). The file works like a password: never commit, upload or share it.
 
-**Install** (once, and again whenever they expire):
+**Install** (once, and again whenever they expire). A step-by-step version for non-developers, which copies the file by clipboard instead of `scp`, is in [YOUTUBE_COOKIES.md](YOUTUBE_COOKIES.md):
 
 ```bash
 # From your computer:
