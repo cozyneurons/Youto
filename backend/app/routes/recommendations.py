@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.middleware.auth_middleware import get_current_user
 from app.models.user import User
 from app.schemas.recommendation import RecommendationLevel
-from app.services import rate_limit
+from app.services import guest_service, rate_limit
 from app.services.database import get_db
 from app.services.recommendation_service import get_recommendation
 from app.services.redis_service import cache_curriculum, get_cached_curriculum
@@ -56,15 +56,25 @@ def recommend(
 
     # Only cache misses reach the LLM, so only they count against the quota.
     rate_limit.enforce(rate_limit.RECOMMENDATIONS, str(current_user.id))
+    user_id, is_guest = current_user.id, current_user.is_guest
+    # Commits, so a guest's quota is spent before the slow calls below.
+    guest_service.consume_guest_quota(db, current_user, "recommendation")
 
     # get_current_user's query left a transaction open on this shared session; end it
     # so the pooled connection isn't held during Reddit/YouTube/Gemini calls (COR-2).
     db.rollback()
 
     # Generate fresh recommendation
-    result = get_recommendation(topic, level)
+    try:
+        result = get_recommendation(topic, level)
+    except Exception:
+        if is_guest:
+            guest_service.refund_guest_quota(db, user_id, "recommendation")
+        raise
 
     if "error" in result:
+        if is_guest:
+            guest_service.refund_guest_quota(db, user_id, "recommendation")
         # Never cache errors, and never send upstream error text to the client.
         if result.get("code") == "not_configured":
             raise HTTPException(status_code=424, detail="Recommendations are not configured.")

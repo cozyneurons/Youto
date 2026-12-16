@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str = "noreply@youto.app"
     # Public web app URL, used for links in emails (verify email, reset password).
     FRONTEND_URL: str = "http://localhost:5173"
+    # Guest demo accounts: global cap on new guests per UTC day (needs Redis; fails
+    # closed), hours until a guest and its data are deleted, and the playlist size cap
+    # for guest imports (each imported video may cost a Gemini call).
+    GUEST_DAILY_CAP: int = 50
+    GUEST_TTL_HOURS: int = 24
+    GUEST_MAX_PLAYLIST_VIDEOS: int = 15
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.services import account_service, rate_limit
+from app.services import account_service, guest_service, rate_limit
 from app.services.database import get_db
 from app.services.google_oauth_service import (
     GoogleAuthError,
@@ -162,6 +162,13 @@ def google_oauth(
         raise HTTPException(status_code=503, detail="Google sign-in is temporarily unavailable")
 
     user = account_service.google_sign_in(db, background_tasks, profile)
+    return account_service.issue_tokens(user)
+
+
+@router.post("/guest", response_model=TokenResponse, status_code=201)
+def start_guest(db: Session = Depends(get_db)):
+    """Create a guest demo account and log it in (global daily cap)."""
+    user = guest_service.create_guest(db)
     return account_service.issue_tokens(user)
 
 

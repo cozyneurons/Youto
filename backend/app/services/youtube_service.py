@@ -15,18 +15,20 @@ from app.utils.constants import MAX_PLAYLIST_VIDEOS
 from app.utils.logger import logger
 
 
-def extract_playlist_info(url: str) -> Dict[str, Any]:
+def extract_playlist_info(url: str, max_videos: int | None = None) -> Dict[str, Any]:
     """
     Extract all video metadata and playlist details from a YouTube playlist URL.
     Returns a dict with 'title', 'description', and 'videos' (sorted by playlist order).
+    At most ``max_videos`` (and never more than MAX_PLAYLIST_VIDEOS) are returned.
     """
+    limit = MAX_PLAYLIST_VIDEOS if max_videos is None else min(max_videos, MAX_PLAYLIST_VIDEOS)
     ydl_opts = {
         "quiet": True,
         "no_warnings": True,
         "extract_flat": "in_playlist",  # metadata only, no download
         "ignoreerrors": True,
         "skip_download": True,
-        "playlistend": MAX_PLAYLIST_VIDEOS,
+        "playlistend": limit,
     }
 
     videos: List[Dict[str, Any]] = []
@@ -42,7 +44,7 @@ def extract_playlist_info(url: str) -> Dict[str, Any]:
             else:
                 entries = []
         # entries may be a lazy generator; cap it ourselves as well as via playlistend.
-        for idx, entry in enumerate(itertools.islice(entries, MAX_PLAYLIST_VIDEOS)):
+        for idx, entry in enumerate(itertools.islice(entries, limit)):
             if not entry:
                 continue
 

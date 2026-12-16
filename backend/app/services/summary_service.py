@@ -6,7 +6,8 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.lesson import Lesson
-from app.services import llm_service, youtube_service
+from app.models.user import User
+from app.services import guest_service, llm_service, youtube_service
 from app.utils.logger import logger
 
 # Minimum content thresholds, shared with generate_summary() in llm_service.py
@@ -100,3 +101,15 @@ def generate_lesson_summary(db: Session, lesson: Lesson) -> str:
             status_code=503, detail="AI generation failed or is currently unavailable."
         )
     return summary
+
+
+def generate_summary_for_user(db: Session, lesson: Lesson, user: User) -> str:
+    """``generate_lesson_summary`` metered by the guest quota (refunded if it fails)."""
+    user_id, is_guest = user.id, user.is_guest
+    guest_service.consume_guest_quota(db, user, "summary")
+    try:
+        return generate_lesson_summary(db, lesson)
+    except Exception:
+        if is_guest:
+            guest_service.refund_guest_quota(db, user_id, "summary")
+        raise

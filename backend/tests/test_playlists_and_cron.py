@@ -149,7 +149,7 @@ def import_env(monkeypatch):
 def test_extract_playlist_success(auth_client, import_env, monkeypatch):
     monkeypatch.setattr(
         "app.services.youtube_service.extract_playlist_info",
-        lambda url: {
+        lambda url, max_videos=None: {
             "title": "Demo Playlist",
             "description": "Learn FastAPI",
             "thumbnail": "https://img.youtube.com/vi/abc123def45/hqdefault.jpg",
@@ -204,7 +204,7 @@ def test_extract_playlist_success(auth_client, import_env, monkeypatch):
 def test_extract_playlist_failure_removes_course_without_leaking(
     auth_client, import_env, monkeypatch
 ):
-    def boom(url):
+    def boom(url, max_videos=None):
         raise RuntimeError("yt-dlp exploded at /internal/path/secret")
 
     monkeypatch.setattr("app.services.youtube_service.extract_playlist_info", boom)

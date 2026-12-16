@@ -152,3 +152,23 @@ def consume_refresh_token(jti: str, ttl_days: int = 30) -> bool:
         logger.error("Redis error consuming refresh token: %s", exc)
         raise RedisUnavailableError("Redis encountered an error") from exc
     return bool(created)
+
+
+def incr_with_ttl(key: str, ttl_seconds: int) -> int:
+    """Increment a counter and (re)set its TTL; returns the new value.
+
+    Raises ``RedisUnavailableError`` instead of degrading, for callers that must
+    fail closed when they can't count (e.g. the guest account daily cap).
+    """
+    client = get_client()
+    if not client:
+        raise RedisUnavailableError("Redis is not configured or unavailable")
+    try:
+        pipe = client.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, ttl_seconds)
+        count, _ = pipe.execute()
+        return int(count)
+    except Exception as exc:
+        logger.error("Redis error incrementing %s: %s", key, exc)
+        raise RedisUnavailableError("Redis encountered an error") from exc
