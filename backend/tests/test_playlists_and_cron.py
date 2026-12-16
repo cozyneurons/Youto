@@ -21,6 +21,7 @@ def cron_secret(monkeypatch):
     monkeypatch.setattr("app.tasks.check_overdue.check_overdue_courses_task", lambda: None)
     monkeypatch.setattr("app.tasks.retry_extractions.retry_incomplete_extractions", lambda bg: 2)
     monkeypatch.setattr("app.tasks.cleanup_imports.cleanup_stuck_imports", lambda: 1)
+    monkeypatch.setattr("app.tasks.cleanup_guests.cleanup_expired_guests", lambda: 3)
     return CRON_SECRET
 
 
@@ -53,6 +54,7 @@ def test_cron_endpoints_accept_valid_secret(client, cron_secret):
     assert "2" in r2.json()["message"]
     assert r2.json()["queued"] == 2
     assert r2.json()["removed_imports"] == 1
+    assert r2.json()["removed_guests"] == 3
 
 
 # ── Stuck playlist imports (COR-3) ───────────────────────────────────────────

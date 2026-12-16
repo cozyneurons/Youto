@@ -1,13 +1,16 @@
-"""Guest demo accounts: creation and daily cap, per-feature quotas."""
+"""Guest demo accounts: creation and daily cap, per-feature quotas, cleanup."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import BackgroundTasks, HTTPException
 
 from app.config import settings
 from app.models.course import Course
+from app.models.course_share import CourseShare
 from app.models.lesson import Lesson
+from app.models.notification import Notification
+from app.models.progress import Progress
 from app.models.user import User
 from app.models.user_stats import UserStats
 from app.services import account_service, guest_service, redis_service
@@ -438,3 +441,128 @@ def test_crashing_guest_recommendation_is_refunded(client, guest, db_session, mo
 def test_regular_recommendations_are_not_metered(auth_client, rec_stubs):
     for topic in ("python", "rust", "go"):
         assert _recommend(auth_client, topic).status_code == 200
+
+
+# ── Cleanup ──────────────────────────────────────────────────────────────────
+
+
+def _ago(**delta):
+    return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(**delta)
+
+
+def _populate(db, user, title):
+    """A course with two lessons, progress with notes, a notification and stats."""
+    course = Course(title=title, created_by=user.id)
+    db.add(course)
+    db.flush()
+    lessons = [Lesson(course_id=course.id, title=f"{title} {i}", order_index=i) for i in range(2)]
+    db.add_all(lessons)
+    db.flush()
+    db.add(Progress(user_id=user.id, lesson_id=lessons[0].id, completed=True, notes="<p>n</p>"))
+    db.add(Notification(user_id=user.id, course_id=course.id, message="m", type="overdue"))
+    db.add(UserStats(user_id=user.id))
+    db.flush()
+    return course, lessons
+
+
+def _guest_user(db, email, created_at):
+    user = User(email=email, password_hash="x", name="Guest", is_guest=True, created_at=created_at)
+    db.add(user)
+    db.flush()
+    return user
+
+
+def test_delete_expired_guests_removes_all_their_data_and_nothing_else(db_session):
+    db = db_session
+    old_guest = _guest_user(db, "guest-old@guest.youto.invalid", _ago(hours=25))
+    fresh_guest = _guest_user(db, "guest-new@guest.youto.invalid", _ago(hours=1))
+    regular = _regular_user(db, created_at=_ago(days=30))
+    friend = _regular_user(db, email="friend@example.com")
+
+    guest_course, guest_lessons = _populate(db, old_guest, "guest")
+    fresh_course, _ = _populate(db, fresh_guest, "fresh")
+    regular_course, regular_lessons = _populate(db, regular, "regular")
+
+    # A regular user joined the old guest's course and has progress/notifications on it.
+    db.add(
+        CourseShare(
+            token="t1", course_id=guest_course.id, owner_id=old_guest.id, friend_id=friend.id
+        )
+    )
+    db.add(Progress(user_id=friend.id, lesson_id=guest_lessons[1].id))
+    db.add(Notification(user_id=friend.id, course_id=guest_course.id, message="m", type="overdue"))
+    # The old guest joined a regular user's course and has progress on it.
+    db.add(
+        CourseShare(
+            token="t2", course_id=regular_course.id, owner_id=regular.id, friend_id=old_guest.id
+        )
+    )
+    db.add(CourseShare(token="t3", course_id=regular_course.id, owner_id=regular.id))
+    db.add(Progress(user_id=old_guest.id, lesson_id=regular_lessons[1].id))
+    db.add(Notification(user_id=old_guest.id, course_id=regular_course.id, message="m", type="t"))
+    db.commit()
+    ids = {
+        "old": old_guest.id,
+        "fresh": fresh_guest.id,
+        "regular": regular.id,
+        "friend": friend.id,
+        "guest_course": guest_course.id,
+        "fresh_course": fresh_course.id,
+        "regular_course": regular_course.id,
+    }
+
+    assert guest_service.delete_expired_guests(db, older_than_hours=24) == 1
+
+    db.expire_all()
+    assert {u.id for u in db.query(User)} == {ids["fresh"], ids["regular"], ids["friend"]}
+    assert {c.id for c in db.query(Course)} == {ids["fresh_course"], ids["regular_course"]}
+    assert db.query(Lesson).filter(Lesson.course_id == ids["guest_course"]).count() == 0
+    assert db.query(Lesson).count() == 4
+    assert {s.user_id for s in db.query(UserStats)} == {ids["fresh"], ids["regular"]}
+    assert [s.token for s in db.query(CourseShare)] == ["t3"]
+    assert {p.user_id for p in db.query(Progress)} == {ids["fresh"], ids["regular"]}
+    assert db.query(Progress).filter(Progress.user_id == ids["regular"]).one().notes == "<p>n</p>"
+    assert {n.user_id for n in db.query(Notification)} == {ids["fresh"], ids["regular"]}
+
+
+def test_delete_expired_guests_without_guests_is_noop(db_session):
+    _regular_user(db_session, created_at=_ago(days=3))
+    assert guest_service.delete_expired_guests(db_session) == 0
+    assert db_session.query(User).count() == 1
+
+
+def test_delete_expired_guests_uses_ttl_setting(db_session, monkeypatch):
+    _guest_user(db_session, "guest-a@guest.youto.invalid", _ago(hours=5))
+    db_session.commit()
+    monkeypatch.setattr(settings, "GUEST_TTL_HOURS", 6)
+    assert guest_service.delete_expired_guests(db_session) == 0
+    monkeypatch.setattr(settings, "GUEST_TTL_HOURS", 4)
+    assert guest_service.delete_expired_guests(db_session) == 1
+
+
+def test_retry_cron_removes_expired_guests(client, db_session, monkeypatch):
+    from tests.test_playlists_and_cron import CRON_SECRET
+
+    monkeypatch.setattr(settings, "CRON_SECRET", CRON_SECRET)
+    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr("app.tasks.retry_extractions.retry_incomplete_extractions", lambda bg: 0)
+    guest = _guest_user(db_session, "guest-b@guest.youto.invalid", _ago(days=2))
+    _populate(db_session, guest, "g")
+    db_session.commit()
+
+    resp = client.post("/api/cron/retry-extractions", headers={"X-Cron-Secret": CRON_SECRET})
+    assert resp.status_code == 200
+    assert resp.json()["removed_guests"] == 1
+    db_session.expire_all()
+    assert db_session.query(User).count() == 0
+
+
+def test_cleanup_task_failure_is_logged_not_raised(monkeypatch):
+    from app.tasks.cleanup_guests import cleanup_expired_guests
+
+    def boom(db):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr("app.services.database.SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr(guest_service, "delete_expired_guests", boom)
+    assert cleanup_expired_guests() == 0
