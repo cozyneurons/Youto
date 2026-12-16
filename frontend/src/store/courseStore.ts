@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Course, Lesson } from "../types";
 import { courseService } from "../services/courseService";
+import { getErrorMessage } from "../utils/errors";
 
 interface CourseState {
   courses: Course[];
@@ -19,6 +20,11 @@ interface CourseState {
   updateCourseDeadline: (id: number, deadline: string | null) => Promise<void>;
 }
 
+export const COURSE_NOT_FOUND_MESSAGE = "Course not found or no longer shared with you.";
+
+// Incremented by every fetchCourse/setCurrentCourse; only the latest one may write.
+let courseSeq = 0;
+
 export const useCourseStore = create<CourseState>((set, get) => ({
   courses: [],
   currentCourse: null,
@@ -32,27 +38,44 @@ export const useCourseStore = create<CourseState>((set, get) => ({
       const courses = await courseService.getCourses();
       set({ courses });
     } catch (e: any) {
-      set({ error: e.response?.data?.detail || "Failed to fetch courses" });
+      set({ error: getErrorMessage(e, "Failed to fetch courses") });
     } finally {
       set({ isLoading: false });
     }
   },
 
   fetchCourse: async (id) => {
+    const req = ++courseSeq;
     const isAlreadyLoaded = get().currentCourse?.id === id;
     set({ isLoading: !isAlreadyLoaded, error: null });
     try {
       const course = await courseService.getCourse(id);
+      // A slower response for a course the user already left must not overwrite the new one.
+      if (req !== courseSeq) return;
       set({ currentCourse: course, lessons: course.lessons ?? [] });
     } catch (e: any) {
-      set({ error: e.response?.data?.detail || "Failed to fetch course" });
+      if (req !== courseSeq) return;
+      // A transient error (e.g. a 502 during a deploy) while re-fetching the course already
+      // on screen, such as during import polling, must not wipe it: keep it and retry later.
+      if (isAlreadyLoaded && e.response?.status !== 404) return;
+      // Never keep showing the previous course under this course's URL (FE-5).
+      set({
+        currentCourse: null,
+        lessons: [],
+        error:
+          e.response?.status === 404
+            ? COURSE_NOT_FOUND_MESSAGE
+            : getErrorMessage(e, "Failed to fetch course"),
+      });
     } finally {
-      set({ isLoading: false });
+      if (req === courseSeq) set({ isLoading: false });
     }
   },
 
-  setCurrentCourse: (course) =>
-    set({ currentCourse: course, lessons: course.lessons ?? [], isLoading: false, error: null }),
+  setCurrentCourse: (course) => {
+    courseSeq++;
+    set({ currentCourse: course, lessons: course.lessons ?? [], isLoading: false, error: null });
+  },
 
   fetchLessons: async (courseId) => {
     const lessons = await courseService.getLessons(courseId);

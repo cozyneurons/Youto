@@ -59,13 +59,17 @@ def test_password_helpers_handle_malformed_and_long_inputs():
 
 # ── Token type enforcement on protected routes ──────────────────────────────
 
+import base64
+import hashlib
+import hmac
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from jose import jwt
+import jwt
 
 from app.config import settings
-from app.services.auth_service import create_access_token, create_refresh_token
+from app.services.auth_service import create_access_token, create_refresh_token, verify_token
 
 
 def _me(client, token):
@@ -99,6 +103,65 @@ def test_malformed_tokens_rejected(client, test_user, claims):
     payload = {**claims, "exp": datetime.now(timezone.utc) + timedelta(minutes=5)}
     token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     assert _me(client, token).status_code == 401
+
+
+# ── JWT library compatibility (python-jose -> PyJWT) ─────────────────────────
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _hand_built_token(header: dict, payload: dict, key: str | None) -> str:
+    """Build a compact JWS without any JWT library, like an independent issuer would."""
+    signing_input = ".".join(
+        _b64url(json.dumps(part, separators=(",", ":")).encode()) for part in (header, payload)
+    )
+    if key is None:
+        return f"{signing_input}."
+    digestmod = {"HS256": hashlib.sha256, "HS512": hashlib.sha512}[header["alg"]]
+    sig = hmac.new(key.encode(), signing_input.encode(), digestmod).digest()
+    return f"{signing_input}.{_b64url(sig)}"
+
+
+def _claims(user_id: int) -> dict:
+    exp = int((datetime.now(timezone.utc) + timedelta(minutes=5)).timestamp())
+    return {"sub": str(user_id), "exp": exp, "type": "access"}
+
+
+def test_standard_hs256_token_still_verifies(client, test_user):
+    """Tokens issued before the library swap (HS256, int exp, str sub) keep working."""
+    claims = _claims(test_user.id)
+    token = _hand_built_token({"alg": "HS256", "typ": "JWT"}, claims, settings.SECRET_KEY)
+    assert verify_token(token) == claims
+    assert _me(client, token).status_code == 200
+
+
+def test_alg_none_token_rejected(client, test_user):
+    token = _hand_built_token({"alg": "none", "typ": "JWT"}, _claims(test_user.id), None)
+    assert verify_token(token) is None
+    assert _me(client, token).status_code == 401
+
+
+def test_other_algorithm_rejected_even_with_right_key(client, test_user):
+    token = _hand_built_token(
+        {"alg": "HS512", "typ": "JWT"}, _claims(test_user.id), settings.SECRET_KEY
+    )
+    assert verify_token(token) is None
+    assert _me(client, token).status_code == 401
+
+
+def test_expired_token_rejected(test_user):
+    claims = {**_claims(test_user.id), "exp": 1_000_000}
+    token = _hand_built_token({"alg": "HS256", "typ": "JWT"}, claims, settings.SECRET_KEY)
+    assert verify_token(token) is None
+
+
+def test_missing_bearer_header_is_401(client):
+    # FastAPI >= 0.12x answers a missing bearer with 401 (it used to be 403).
+    resp = client.get("/api/auth/me")
+    assert resp.status_code == 401
+    assert resp.headers.get("www-authenticate") == "Bearer"
 
 
 # ── Logout revokes the refresh token ─────────────────────────────────────────

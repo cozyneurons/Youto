@@ -30,7 +30,9 @@ def extract_playlist(
 
     Returns at once with ``import_status="processing"``; yt-dlp, phase grouping
     and transcript extraction run in the background. Clients poll
-    ``GET /api/courses/{id}`` until the status is ``ready`` or ``failed``.
+    ``GET /api/courses/{id}`` until the status is ``ready``. A failed import deletes
+    the placeholder course, so polling then gets 404; imports that die with the
+    process are removed by the retry-extractions cron after 30 minutes.
     """
     url = payload.youtube_url
 

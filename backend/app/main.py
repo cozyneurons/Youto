@@ -1,8 +1,11 @@
-from fastapi import BackgroundTasks, Depends, FastAPI
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 from app.config import settings
 from app.middleware.cron_auth import require_cron_secret
 from app.middleware.error_handler import add_error_handlers
+from app.services import health_service
+from app.services.database import get_db
 
 # Import all models so SQLAlchemy relationships resolve (schema is managed by Alembic)
 import app.models  # noqa: F401
@@ -78,6 +81,14 @@ def health():
     return {"status": "ok"}
 
 
+@app.api_route("/api/ready", methods=["GET", "HEAD"], tags=["health"])
+def ready(db: Session = Depends(get_db)):
+    """Readiness probe for deploys: the DB is reachable and has a migration stamp."""
+    if not health_service.is_ready(db):
+        raise HTTPException(status_code=503, detail="Service not ready")
+    return {"status": "ready"}
+
+
 @app.post("/api/cron/check-overdue", tags=["cron"], dependencies=[Depends(require_cron_secret)])
 def check_overdue():
     """Trigger daily check for overdue courses. Requires the X-Cron-Secret header."""
@@ -89,8 +100,18 @@ def check_overdue():
 
 @app.post("/api/cron/retry-extractions", tags=["cron"], dependencies=[Depends(require_cron_secret)])
 def retry_extractions(background_tasks: BackgroundTasks):
-    """Trigger retry for failed video extractions. Requires the X-Cron-Secret header."""
+    """Retry failed video extractions and delete playlist imports that died mid-way.
+
+    Requires the X-Cron-Secret header.
+    """
+    from app.tasks.cleanup_imports import cleanup_stuck_imports
     from app.tasks.retry_extractions import retry_incomplete_extractions
 
+    removed = cleanup_stuck_imports()
     queued_count = retry_incomplete_extractions(background_tasks)
-    return {"status": "ok", "message": f"Queued {queued_count} lessons for retry"}
+    return {
+        "status": "ok",
+        "message": f"Queued {queued_count} lessons for retry; removed {removed} stuck imports",
+        "queued": queued_count,
+        "removed_imports": removed,
+    }

@@ -1,18 +1,15 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
 from typing import Dict, Set
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, Query
-from jose import jwt
 from starlette.concurrency import run_in_threadpool
 
 from app.models.course import Course
 from app.services.course_access import user_can_access_course
 from app.services.database import SessionLocal
-from app.services.auth_service import verify_token
+from app.services.auth_service import create_ws_ticket, verify_token
 from app.middleware.auth_middleware import get_current_user
 from app.models.user import User
-from app.config import settings
 
 router = APIRouter()
 
@@ -20,10 +17,7 @@ router = APIRouter()
 @router.post("/ticket")
 def generate_ws_ticket(current_user: User = Depends(get_current_user)):
     """Generate a short-lived ticket for WebSocket authentication."""
-    expire = datetime.now(timezone.utc) + timedelta(seconds=30)
-    payload = {"sub": str(current_user.id), "type": "ws_ticket", "exp": expire}
-    ticket = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return {"ticket": ticket}
+    return {"ticket": create_ws_ticket(current_user.id)}
 
 
 class ConnectionManager:

@@ -5,7 +5,7 @@ import VideoPlayer from "../components/video/VideoPlayer";
 import NotesPanel from "../components/video/NotesPanel";
 import Loading from "../components/common/Loading";
 import { courseService } from "../services/courseService";
-import { useProgressStore } from "../store/progressStore";
+import { useProgress } from "../hooks/useProgress";
 import type { Lesson, Course } from "../types";
 import { formatDuration } from "../utils/formatters";
 
@@ -50,7 +50,8 @@ export default function LessonPage() {
   const [activeTab, setActiveTab] = useState<"playlist" | "notes">("playlist");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { markComplete, completedLessons } = useProgressStore();
+  // Load the user's progress so "Mark complete" and the playlist ticks survive a reload.
+  const { markComplete, completedLessons } = useProgress(Number(courseId));
   const isCompleted = lesson ? !!completedLessons[lesson.id] : false;
 
   useEffect(() => {

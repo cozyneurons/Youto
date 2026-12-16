@@ -95,6 +95,11 @@ function CourseCard({ course }: { course: Course }) {
         <div className="course-card-body" style={{ paddingBottom: "12px" }}>
           <h3 className="course-card-title">{course.title}</h3>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            {course.import_status === "processing" && (
+              <span className="course-card-meta rounded bg-yellow-100 px-2 font-semibold text-yellow-900">
+                Importing…
+              </span>
+            )}
             {course.total_duration && (
               <span className="course-card-meta">{formatDuration(course.total_duration)}</span>
             )}

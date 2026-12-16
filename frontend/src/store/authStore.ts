@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import type { User } from "../types";
+import type { AuthTokens, User } from "../types";
 import { authService } from "../services/authService";
 import { ls } from "../utils/localStorage";
+import { getErrorMessage } from "../utils/errors";
 
 interface AuthState {
   user: User | null;
@@ -16,6 +17,17 @@ interface AuthState {
   logout: () => Promise<void>;
   setUser: (user: User) => void;
   hydrate: () => void;
+}
+
+/** How long sign-out waits for the server to revoke the refresh token. */
+export const LOGOUT_REVOKE_TIMEOUT_MS = 1500;
+
+// Every successful sign-in must store the tokens: the API client reads them from localStorage.
+function persistSession(set: (partial: Partial<AuthState>) => void, data: AuthTokens) {
+  ls.setToken(data.access_token);
+  ls.setRefreshToken(data.refresh_token);
+  ls.setUser(data.user);
+  set({ user: data.user, token: data.access_token, isAuthenticated: true, error: null });
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -36,11 +48,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   login: async (email, password) => {
     set({ isLoading: true });
     try {
-      const data = await authService.login(email, password);
-      ls.setToken(data.access_token);
-      ls.setRefreshToken(data.refresh_token);
-      ls.setUser(data.user);
-      set({ user: data.user, token: data.access_token, isAuthenticated: true });
+      persistSession(set, await authService.login(email, password));
     } finally {
       set({ isLoading: false });
     }
@@ -49,15 +57,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   signup: async (email, password, name) => {
     set({ isLoading: true });
     try {
-      const data = await authService.signup(email, password, name);
-      set({
-        user: data.user,
-        token: data.access_token,
-        isAuthenticated: true,
-        error: null,
-      });
+      persistSession(set, await authService.signup(email, password, name));
     } catch (err: any) {
-      set({ error: err.response?.data?.detail || "Signup failed" });
+      set({ error: getErrorMessage(err, "Signup failed") });
       throw err;
     } finally {
       set({ isLoading: false });
@@ -67,19 +69,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   loginWithGoogle: async (idToken) => {
     set({ isLoading: true });
     try {
-      const data = await authService.loginWithGoogle(idToken);
-      ls.setToken(data.access_token);
-      ls.setRefreshToken(data.refresh_token);
-      ls.setUser(data.user);
-
-      set({
-        user: data.user,
-        token: data.access_token,
-        isAuthenticated: true,
-        error: null,
-      });
+      persistSession(set, await authService.loginWithGoogle(idToken));
     } catch (err: any) {
-      set({ error: err.response?.data?.detail || "Google Login failed" });
+      set({ error: getErrorMessage(err, "Google Login failed") });
       throw err;
     } finally {
       set({ isLoading: false });
@@ -88,9 +80,19 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: async () => {
     // Read the refresh token before clearing storage so the server can revoke it.
-    authService.logout(ls.getRefreshToken()).catch(() => {});
+    const refreshToken = ls.getRefreshToken();
     ls.clear();
     set({ user: null, token: null, isAuthenticated: false });
+    // Give the revocation request a moment to complete before the caller navigates away
+    // (a page unload can abort it), but never block sign-out on a slow server.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      authService.logout(refreshToken).catch(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
   },
 
   setUser: (user) => {

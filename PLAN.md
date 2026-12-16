@@ -10,7 +10,7 @@ Each item = one small PR with a regression test where applicable.
 - [x] **Google OAuth audience bypass:** if `tokeninfo` returns 5xx, the `aud` check is skipped and the token is still accepted via `userinfo`, so a token issued to another Google client logs in. Fail closed on any non-200.
 - [x] **Insecure default `SECRET_KEY`:** `config.py` falls back to a known string. Refuse to start when it's the default or shorter than 32 characters (outside tests).
 - [x] **Unmetered LLM spend:** any user can call `generate-summary` on any lesson repeatedly. Add the access check plus per-user rate limiting (Redis).
-- [ ] **No rate limit on login or recommendations:** (rate limits done in `services/rate_limit.py`; still open: restrict `level` to an enum) `/api/auth/login` allows unlimited password guesses, and `/api/recommendations` calls the LLM for any free-text `topic` (and an unvalidated `level`, so the cache can be bypassed). Rate-limit both per user/IP and restrict `level` to an enum.
+- [x] **No rate limit on login or recommendations:** (rate limits done in `services/rate_limit.py`; `level` is an enum since the Dec 2026 hardening PR) `/api/auth/login` allows unlimited password guesses, and `/api/recommendations` calls the LLM for any free-text `topic` (and an unvalidated `level`, so the cache can be bypassed). Rate-limit both per user/IP and restrict `level` to an enum.
 - [x] **Logout does nothing:** revoke the refresh token's `jti` on `/api/auth/logout` (the client sends its refresh token).
 
 ## P1: Correctness
@@ -27,7 +27,7 @@ Each item = one small PR with a regression test where applicable.
 - [x] `POST /api/progress/lesson/{id}/complete` is `async def` but runs sync SQLAlchemy queries, blocking the event loop. Make it `def` (and broadcast via `anyio.from_thread`) or move DB work to a threadpool.
 - [x] `POST /api/progress/watch-time` with an unknown `lesson_id` → FK error → 500, and `time_spent`/`watched_percentage` accept negatives and >100. Return 404 and add `Field` bounds.
 - [x] `/api/auth/refresh` checks then revokes the `jti` in two steps, so two concurrent requests with one refresh token both succeed. Use an atomic Redis `SET NX`.
-- [ ] Follow-up: a playlist import that dies with the process leaves its course stuck in `import_status="processing"`. Have `/api/cron/retry-extractions` delete or retry courses stuck for >30 min.
+- [x] Follow-up: a playlist import that dies with the process leaves its course stuck in `import_status="processing"`. Have `/api/cron/retry-extractions` delete or retry courses stuck for >30 min.
 
 ## P2: Pipeline / SDLC
 - [x] CI formats only `tests/`: `ruff format --check tests` in `test.yml` and the Makefile. Run `ruff format app` once, then check `app tests`.
@@ -55,3 +55,15 @@ Each item = one small PR with a regression test where applicable.
 - [x] Remove the empty `middleware/cors_middleware.py`.
 - [x] `tasks/generate_summaries.py` is never called. `tasks/send_notifications.py` is unused too, but can be reused for the "SMTP to BackgroundTasks" P1 item.
 - [x] CORS `allow_origin_regex` accepts any `*.vercel.app` origin. Not exploitable today (bearer tokens, no cookies) but narrow it to this project's preview domain.
+
+## Follow-ups from the Dec 2026 hardening review
+Deferred on purpose (needs a decision, a server change, or a later release):
+- [ ] **Password auth is dead UI but live API** (`/api/auth/signup`, `/login`). Pre-registering a victim's email then lets the attacker into the account the victim later opens with Google. Decide: disable password auth behind a setting, or add email verification.
+- [ ] Per-IP rate limits for login/signup: needs uvicorn `--proxy-headers` with a trusted proxy (uvicorn ≥ 0.31 for CIDR) first.
+- [ ] Refresh-token reuse detection (revoke the token family); only after the new frontend refresh flow has been live a while.
+- [ ] WebSocket ticket: single use and bound to a course (claim optional at first, since Vercel and the API deploy separately).
+- [ ] `retry-extractions` re-queues lessons without claiming them (duplicate extractions); first-write progress rows can race (`uq_user_lesson`).
+- [ ] `ON DELETE CASCADE` for `notifications.course_id` (migration); the route deletes them by hand for now.
+- [ ] Bind the API to `127.0.0.1:8000` in `docker-compose.prod.yml` once Nginx is confirmed to proxy to `127.0.0.1` (Docker bypasses ufw).
+- [ ] Phase 2 dependency upgrades (latest FastAPI etc.); frontend dead code cleanup and moving direct `api` calls into `services/`; HomePage inline `<style>` to Tailwind.
+

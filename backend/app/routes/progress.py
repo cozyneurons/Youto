@@ -36,17 +36,24 @@ def get_course_progress(
     get_accessible_course(db, course_id, current_user)
     lesson_ids = [row.id for row in db.query(Lesson.id).filter(Lesson.course_id == course_id).all()]
     total = len(lesson_ids)
-    completed = (
-        db.query(Progress)
-        .filter(
-            Progress.user_id == current_user.id,
-            Progress.lesson_id.in_(lesson_ids),
-            Progress.completed == True,  # noqa: E712
+    completed_lesson_ids: list[int] = []
+    if lesson_ids:
+        completed_lesson_ids = sorted(
+            row.lesson_id
+            for row in db.query(Progress.lesson_id).filter(
+                Progress.user_id == current_user.id,
+                Progress.lesson_id.in_(lesson_ids),
+                Progress.completed == True,  # noqa: E712
+            )
         )
-        .count()
-    )
+    completed = len(completed_lesson_ids)
     percentage = round(completed / total * 100, 1) if total > 0 else 0.0
-    return CourseProgressResponse(completed=completed, total=total, percentage=percentage)
+    return CourseProgressResponse(
+        completed=completed,
+        total=total,
+        percentage=percentage,
+        completed_lesson_ids=completed_lesson_ids,
+    )
 
 
 from app.routes.ws import manager

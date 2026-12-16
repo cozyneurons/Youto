@@ -75,3 +75,6 @@ backend/celerybeat-schedule
 GEMINI.md
 AWS_SETUP.md
 devops.md
+
+# === YouTube cookies (secrets) ===
+cookies*.txt

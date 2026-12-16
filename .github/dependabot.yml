@@ -1,4 +1,7 @@
 version: 2
+# Weekly, grouped updates: packages that must move together share one PR, and the rest
+# of the minor/patch updates are batched per ecosystem. Groups match in order; the first
+# matching group wins. Majors still get their own PRs unless ignored below.
 updates:
   - package-ecosystem: "pip"
     directory: "/backend"
@@ -8,6 +11,25 @@ updates:
     labels:
       - "dependencies"
       - "backend"
+    groups:
+      # FastAPI pins a Starlette range and both move with Pydantic.
+      web:
+        patterns:
+          - "fastapi"
+          - "starlette"
+          - "pydantic*"
+          - "uvicorn*"
+          - "python-multipart"
+      google:
+        patterns:
+          - "google-*"
+          - "protobuf"
+      python-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/frontend"
@@ -17,6 +39,23 @@ updates:
     labels:
       - "dependencies"
       - "frontend"
+    groups:
+      # All @tiptap/* packages must share one version.
+      tiptap:
+        patterns:
+          - "@tiptap/*"
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      npm-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "docker"
     directories:
@@ -28,6 +67,31 @@ updates:
     labels:
       - "dependencies"
       - "docker"
+    groups:
+      base-images:
+        patterns:
+          - "*"
+
+  # Images in docker-compose.yml and docker-compose.prod.yml (postgres, redis).
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "docker"
+    groups:
+      compose-images:
+        patterns:
+          - "*"
+    ignore:
+      # A Postgres major needs a dump/restore or pg_upgrade of the data volume, and a
+      # Redis major needs checking against redis-py; both are planned by hand.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -37,3 +101,7 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+    groups:
+      actions:
+        patterns:
+          - "*"

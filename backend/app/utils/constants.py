@@ -9,7 +9,7 @@ CACHE_TTL_PROGRESS = 300  # 5 minutes
 CACHE_TTL_SESSION = 3600  # 1 hour
 
 # Limits
-MAX_PLAYLIST_VIDEOS = 300
+MAX_PLAYLIST_VIDEOS = 500
 TRANSCRIPT_CHAR_LIMIT = 8000
 
 # Thumbnail quality options for YouTube

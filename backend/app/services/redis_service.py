@@ -6,6 +6,7 @@ Gracefully degrades (no-op) when Redis is unavailable.
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Optional
 
 from app.config import settings
@@ -14,39 +15,70 @@ from app.utils.logger import logger
 CACHE_TTL_DEFAULT = 86400  # 24 hours
 CACHE_TTL_PROGRESS = 300  # 5 minutes
 
+# Bound every Redis round trip: a hung Redis must not hang request threads.
+SOCKET_TIMEOUT_SECONDS = 2
+# How often to retry connecting after Redis was unreachable (e.g. down at startup).
+RECONNECT_INTERVAL_SECONDS = 30
+
 _redis = None
+_last_connect_attempt: float | None = None
 
-try:
-    import redis as redis_lib
 
-    _redis = redis_lib.from_url(settings.REDIS_URL, decode_responses=True, socket_connect_timeout=2)
-    _redis.ping()
-    logger.info("Redis connected: %s", settings.REDIS_URL)
-except Exception as exc:
-    _redis = None
-    logger.warning("Redis unavailable (%s) — caching disabled", exc)
+def _connect() -> None:
+    """Try to (re)create the shared client; leave ``_redis`` as None on failure."""
+    global _redis, _last_connect_attempt
+    _last_connect_attempt = time.monotonic()
+    try:
+        import redis as redis_lib
+
+        client = redis_lib.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
+            socket_timeout=SOCKET_TIMEOUT_SECONDS,
+        )
+        client.ping()
+        _redis = client
+        logger.info("Redis connected")
+    except Exception as exc:
+        _redis = None
+        logger.warning("Redis unavailable (%s) — caching disabled", exc)
+
+
+_connect()
 
 
 def get_client():
-    """Return the shared Redis client, or None when Redis is unavailable."""
+    """Return the shared Redis client, or None when Redis is unavailable.
+
+    If Redis was unreachable, a new connection is attempted at most once every
+    ``RECONNECT_INTERVAL_SECONDS``, so the app recovers without a restart.
+    """
+    if _redis is None and (
+        _last_connect_attempt is None
+        or time.monotonic() - _last_connect_attempt >= RECONNECT_INTERVAL_SECONDS
+    ):
+        _connect()
     return _redis
 
 
 def _get(key: str) -> Optional[str]:
-    if not _redis:
+    client = get_client()
+    if not client:
         return None
     try:
-        return _redis.get(key)
+        return client.get(key)
     except Exception as exc:
         logger.debug("Redis GET error: %s", exc)
         return None
 
 
 def _set(key: str, value: str, ttl: int) -> None:
-    if not _redis:
+    client = get_client()
+    if not client:
         return
     try:
-        _redis.setex(key, ttl, value)
+        client.setex(key, ttl, value)
     except Exception as exc:
         logger.debug("Redis SET error: %s", exc)
 
@@ -74,10 +106,11 @@ def get_cached_progress(user_id: int) -> Optional[Any]:
 
 
 def invalidate_cache(key: str) -> None:
-    if not _redis:
+    client = get_client()
+    if not client:
         return
     try:
-        _redis.delete(key)
+        client.delete(key)
     except Exception as exc:
         logger.debug("Redis DELETE error: %s", exc)
 
@@ -94,10 +127,11 @@ def revoke_refresh_token(jti: str, ttl_days: int = 30) -> None:
     """
     # TTL should ideally match the remaining life of the token, but a fixed upper bound is safe.
     ttl_seconds = ttl_days * 24 * 60 * 60
-    if not _redis:
+    client = get_client()
+    if not client:
         raise RedisUnavailableError("Redis is not configured or unavailable")
     try:
-        _redis.setex(f"revoked_token:{jti}", ttl_seconds, "1")
+        client.setex(f"revoked_token:{jti}", ttl_seconds, "1")
     except Exception as exc:
         logger.error("Redis error revoking refresh token: %s", exc)
         raise RedisUnavailableError("Redis encountered an error") from exc
@@ -109,10 +143,11 @@ def consume_refresh_token(jti: str, ttl_days: int = 30) -> bool:
     Returns True for the first caller and False if the ``jti`` was already consumed
     or revoked, so two concurrent refreshes with one token can't both succeed.
     """
-    if not _redis:
+    client = get_client()
+    if not client:
         raise RedisUnavailableError("Redis is not configured or unavailable")
     try:
-        created = _redis.set(f"revoked_token:{jti}", "1", nx=True, ex=ttl_days * 24 * 60 * 60)
+        created = client.set(f"revoked_token:{jti}", "1", nx=True, ex=ttl_days * 24 * 60 * 60)
     except Exception as exc:
         logger.error("Redis error consuming refresh token: %s", exc)
         raise RedisUnavailableError("Redis encountered an error") from exc

@@ -5,11 +5,13 @@ No API key required — works with any public YouTube playlist URL.
 
 from __future__ import annotations
 
+import itertools
 import re
 from typing import Any, Dict, List
 
 import yt_dlp
 
+from app.utils.constants import MAX_PLAYLIST_VIDEOS
 from app.utils.logger import logger
 
 
@@ -24,6 +26,7 @@ def extract_playlist_info(url: str) -> Dict[str, Any]:
         "extract_flat": "in_playlist",  # metadata only, no download
         "ignoreerrors": True,
         "skip_download": True,
+        "playlistend": MAX_PLAYLIST_VIDEOS,
     }
 
     videos: List[Dict[str, Any]] = []
@@ -38,7 +41,8 @@ def extract_playlist_info(url: str) -> Dict[str, Any]:
                 entries = [info]
             else:
                 entries = []
-        for idx, entry in enumerate(entries):
+        # entries may be a lazy generator; cap it ourselves as well as via playlistend.
+        for idx, entry in enumerate(itertools.islice(entries, MAX_PLAYLIST_VIDEOS)):
             if not entry:
                 continue
 

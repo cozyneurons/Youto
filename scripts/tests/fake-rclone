@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stand-in for `rclone copyto ... SRC offsite:DEST`: copies SRC under $FAKE_RCLONE_DIR.
+set -euo pipefail
+[[ "$1" == copyto ]] || { echo "fake-rclone: unexpected call: $*" >&2; exit 2; }
+src="${*: -2:1}"
+dest="${*: -1}"
+[[ "${dest}" == offsite:* ]] || { echo "fake-rclone: bad remote ${dest}" >&2; exit 2; }
+[[ "${RCLONE_CONFIG_OFFSITE_TYPE:-}" == s3 ]] || { echo "fake-rclone: remote not configured" >&2; exit 2; }
+mkdir -p "${FAKE_RCLONE_DIR}/$(dirname "${dest#offsite:}")"
+cp "${src}" "${FAKE_RCLONE_DIR}/${dest#offsite:}"
