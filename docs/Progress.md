@@ -154,3 +154,4 @@
 - **Honest status**: `completed` only when a transcript was saved; `no_transcript` when the video has no captions or is unavailable (not retried); blocked or broken attempts go to `pending_retry`, then `failed` after 3. `extraction_error` starts with the reason (`blocked:`, `no_captions:`, …). The retry cron now parses video IDs from playlist URLs correctly.
 - **Backfill**: `python -m app.tasks.backfill_transcripts --limit N --delay 20` refetches lessons without segments one at a time and stops after 3 blocked videos in a row.
 - **Dependencies**: youtube-transcript-api 0.6.2 → 1.2.6 (new API; adds `defusedxml`), yt-dlp 2026.8.19 → 2026.12.12.
+- **Expiry alert**: `/api/cron/retry-extractions` returns `transcripts` (`blocked_24h`, `completed_24h`, `cookies_need_replacing`). The scheduled job fails when `cookies_need_replacing` is true (3+ blocked in 24 h and more blocked than completed), so GitHub emails the owner to renew the cookies.

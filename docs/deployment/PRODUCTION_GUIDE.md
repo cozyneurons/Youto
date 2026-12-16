@@ -445,7 +445,7 @@ YouTube answers requests from cloud servers with "Sign in to confirm you're not 
 
 **Export** (on your computer): sign in to the throwaway account in a private window, open youtube.com, export the cookies in Netscape format with an extension such as "Get cookies.txt LOCALLY", and close the window **without signing out** (signing out invalidates them). The file works like a password: never commit, upload or share it.
 
-**Install** (once, and again whenever they expire):
+**Install** (once, and again whenever they expire). A step-by-step version for non-developers, which copies the file by clipboard instead of `scp`, is in [YOUTUBE_COOKIES.md](YOUTUBE_COOKIES.md):
 
 ```bash
 # From your computer:
@@ -475,7 +475,7 @@ tail -f ~/backfill.log
 $C exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT extraction_status, count(*), count(transcript) AS with_transcript FROM lessons GROUP BY 1;"'
 ```
 
-When most new lessons end up `failed` with `blocked:`, the cookies have expired: export and install them again.
+**Knowing when they expire:** cookies usually last weeks to a couple of months, and die early if you sign out of the account or change its password. The 6-hourly `retry-extractions` job (`scheduled-jobs.yml`) reads `transcripts` from the endpoint's answer and **fails with "YouTube cookies need replacing"** when at least 3 lessons were blocked in the last 24 hours and blocked outnumbers completed. GitHub emails you about the failed run. Then export and install new cookies as above, and run the backfill once: the cron gives up on a lesson after 3 blocked attempts, and the backfill picks those up again.
 
 ---
 
