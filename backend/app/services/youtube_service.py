@@ -219,6 +219,33 @@ def _classify_ytdlp_error(message: str) -> str:
     return "error"
 
 
+def _signed_in(ydl: Any) -> bool:
+    """Whether yt-dlp sees a signed-in YouTube session in its cookies."""
+    try:
+        return bool(ydl.get_info_extractor("Youtube").is_authenticated)
+    except Exception:
+        return False
+
+
+def _no_track_error(ydl: Any, cookies_given: bool) -> TranscriptUnavailable:
+    """Explain a missing caption track without trusting a signed-out answer.
+
+    Signed out, YouTube may answer with a client that offers no captions at all, so
+    "no captions" is only final when yt-dlp is signed in.
+    """
+    if _signed_in(ydl):
+        return TranscriptUnavailable("no_captions", "The video has no captions")
+    if cookies_given:
+        logger.warning(
+            "YOUTUBE_COOKIES_PATH has no signed-in YouTube session (expired or exported "
+            "while signed out); export the cookies again"
+        )
+        return TranscriptUnavailable(
+            "blocked", "The cookies file is not a signed-in YouTube session"
+        )
+    return TranscriptUnavailable("error", "No captions offered without signing in")
+
+
 def _fetch_with_ytdlp(video_id: str) -> Transcript:
     ydl_opts = {
         "quiet": True,
@@ -235,7 +262,7 @@ def _fetch_with_ytdlp(video_id: str) -> Transcript:
                 info = ydl.extract_info(url, download=False) or {}
                 track = _pick_json3_track(info)
                 if track is None:
-                    raise TranscriptUnavailable("no_captions", "The video has no captions")
+                    raise _no_track_error(ydl, bool(cookie_opts))
                 language, is_generated, track_url = track
                 # ydl.urlopen sends the same cookies and headers as the page request.
                 with ydl.urlopen(track_url) as response:
