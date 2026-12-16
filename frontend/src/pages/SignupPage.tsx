@@ -1,3 +1,4 @@
+import { useEndDemoOnArrival } from "../hooks/useDemo";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import AuthCard, { AuthIcon } from "../components/auth/AuthCard";
@@ -8,6 +9,7 @@ import { MailIcon } from "../components/auth/icons";
 import { RESEND_COOLDOWN_S } from "../utils/constants";
 
 export default function SignupPage() {
+  useEndDemoOnArrival();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [lastEmail, setLastEmail] = useState("");
 

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import { useUIStore } from "../store/uiStore";
 import { getErrorMessage } from "../utils/errors";
@@ -35,16 +35,32 @@ export function useStartDemo() {
   return { start, isStarting, error };
 }
 
-/** Ends the demo session (revoking its refresh token) and opens /signup or /login. */
+/**
+ * Leaves the demo for /signup or /login. The guest is signed out on arrival there
+ * (see useEndDemoOnArrival): signing out while a protected page is still mounted
+ * makes its route guard redirect to /login, overriding the requested page.
+ */
 export function useLeaveDemo() {
   const navigate = useNavigate();
-  const logout = useAuthStore((s) => s.logout);
   const closeSignupPrompt = useUIStore((s) => s.closeSignupPrompt);
 
-  return async (to: "/signup" | "/login") => {
+  return (to: "/signup" | "/login") => {
     closeSignupPrompt();
-    // Navigate first: signing out on a protected page would bounce through /login.
-    navigate(to);
-    await logout();
+    navigate(to, { state: { endDemo: true } });
   };
+}
+
+/** On /signup and /login: ends the demo session (revoking its refresh token) when asked to. */
+export function useEndDemoOnArrival() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const logout = useAuthStore((s) => s.logout);
+  const endDemo = (location.state as { endDemo?: boolean } | null)?.endDemo === true;
+
+  useEffect(() => {
+    if (!endDemo) return;
+    // Drop the flag so a reload or back navigation doesn't sign anyone out again.
+    navigate(location.pathname, { replace: true, state: null });
+    if (useAuthStore.getState().user?.is_guest) void logout();
+  }, [endDemo, location.pathname, logout, navigate]);
 }

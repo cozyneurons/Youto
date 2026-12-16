@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DemoCallout from "../components/auth/DemoCallout";
 import GuestBanner from "../components/common/GuestBanner";
 import SignupPromptModal from "../components/common/SignupPromptModal";
+import { useEndDemoOnArrival } from "../hooks/useDemo";
 import { authService } from "../services/authService";
 import { useAuthStore } from "../store/authStore";
 import { useUIStore } from "../store/uiStore";
@@ -35,14 +36,26 @@ function signIn(user: User) {
   useAuthStore.setState({ user, token: "access-1", isAuthenticated: true });
 }
 
+// Stand-ins for the real pages: /signup and /login end the demo on arrival, and the
+// dashboard is guarded like App's ProtectedRoute (signed-out visitors go to /login).
+function ArrivalPage({ label }: { label: string }) {
+  useEndDemoOnArrival();
+  return <p>{label}</p>;
+}
+
+function GuardedDashboard() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  return isAuthenticated ? <p>Dashboard page</p> : <Navigate to="/login" replace />;
+}
+
 function renderWithRoutes(ui: React.ReactElement, path = "/dashboard") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       {ui}
       <Routes>
-        <Route path="/dashboard" element={<p>Dashboard page</p>} />
-        <Route path="/signup" element={<p>Signup page</p>} />
-        <Route path="/login" element={<p>Login page</p>} />
+        <Route path="/dashboard" element={<GuardedDashboard />} />
+        <Route path="/signup" element={<ArrivalPage label="Signup page" />} />
+        <Route path="/login" element={<ArrivalPage label="Login page" />} />
       </Routes>
     </MemoryRouter>
   );
@@ -147,6 +160,19 @@ describe("GuestBanner", () => {
     await waitFor(() => expect(logout).toHaveBeenCalledWith("refresh-1"));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(ls.getToken()).toBeNull();
+    // Signing out must not let the protected page's guard redirect to /login instead.
+    expect(screen.getByText("Signup page")).toBeInTheDocument();
+    expect(screen.queryByText("Login page")).not.toBeInTheDocument();
+  });
+
+  it("visiting /signup normally keeps a guest's demo session", async () => {
+    signIn(guest);
+    const logout = vi.spyOn(authService, "logout").mockResolvedValue(undefined);
+    renderWithRoutes(<GuestBanner />, "/signup");
+
+    expect(await screen.findByText("Signup page")).toBeInTheDocument();
+    expect(logout).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 });
 
