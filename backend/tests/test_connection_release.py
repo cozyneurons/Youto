@@ -12,7 +12,12 @@ from app.models.course import Course
 from app.models.lesson import Lesson
 from app.services.auth_service import create_access_token
 from app.services.database import get_db
+from app.services.youtube_service import Transcript, TranscriptSegment, TranscriptUnavailable
 from tests.conftest import TestingSessionLocal
+
+
+def _transcript(text):
+    return Transcript([TranscriptSegment(0, 1000, text)], "en", True, "yt-dlp")
 
 
 @pytest.fixture()
@@ -208,9 +213,9 @@ def test_extract_task_releases_connection(
 
     lesson_id = _lesson(db_session, test_user, description="")
 
-    def captions(video_id):
+    def transcript(video_id):
         _assert_released(sessions)
-        return "fresh transcript"
+        return _transcript("fresh transcript")
 
     def metadata(url):
         _assert_released(sessions)
@@ -220,7 +225,7 @@ def test_extract_task_releases_connection(
         _assert_released(sessions)
         return "ai description"
 
-    monkeypatch.setattr("app.services.youtube_service.get_captions", captions)
+    monkeypatch.setattr("app.services.youtube_service.get_transcript", transcript)
     monkeypatch.setattr("app.services.youtube_service.extract_video_metadata", metadata)
     monkeypatch.setattr("app.services.llm_service.generate_summary", summarize)
 
@@ -247,7 +252,10 @@ def test_extract_task_keeps_description_written_meanwhile(
         other.close()
         return {"description": "from yt-dlp"}
 
-    monkeypatch.setattr("app.services.youtube_service.get_captions", lambda vid: "")
+    def no_captions(video_id):
+        raise TranscriptUnavailable("no_captions", "The video has no captions")
+
+    monkeypatch.setattr("app.services.youtube_service.get_transcript", no_captions)
     monkeypatch.setattr("app.services.youtube_service.extract_video_metadata", metadata)
 
     extract_video_task("abc123def45", lesson_id)
@@ -255,7 +263,7 @@ def test_extract_task_keeps_description_written_meanwhile(
     db_session.expire_all()
     row = db_session.get(Lesson, lesson_id)
     assert row.description == "written by someone else"
-    assert row.extraction_status == "completed"
+    assert row.extraction_status == "no_transcript"
 
 
 def test_extract_task_marks_retry_on_failure(
@@ -268,7 +276,7 @@ def test_extract_task_marks_retry_on_failure(
     def boom(video_id):
         raise RuntimeError("captions down")
 
-    monkeypatch.setattr("app.services.youtube_service.get_captions", boom)
+    monkeypatch.setattr("app.services.youtube_service.get_transcript", boom)
     extract_video_task("abc123def45", lesson_id)
 
     db_session.expire_all()

@@ -1,6 +1,7 @@
 from fastapi import BackgroundTasks
 from app.services.database import SessionLocal
 from app.models.lesson import Lesson
+from app.services.youtube_service import extract_video_id_from_url
 from app.tasks.extract_video import extract_video_task
 from app.utils.logger import logger
 
@@ -36,8 +37,7 @@ def retry_incomplete_extractions(background_tasks: BackgroundTasks):
         count = 0
         for lesson in lessons_to_retry:
             if lesson.video_url:
-                # Extract the video ID from the URL. Example: https://www.youtube.com/watch?v=VIDEO_ID
-                video_id = lesson.video_url.split("v=")[-1] if "v=" in lesson.video_url else None
+                video_id = extract_video_id_from_url(lesson.video_url)
                 if video_id:
                     background_tasks.add_task(extract_video_task, video_id, lesson.id)
                     count += 1

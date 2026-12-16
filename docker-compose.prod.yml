@@ -61,6 +61,12 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379
+      # Optional cookies.txt from a throwaway YouTube account, so transcript requests
+      # get past YouTube's bot check (PRODUCTION_GUIDE §15). Without the file the
+      # backend works as before. The directory is mounted read-only.
+      YOUTUBE_COOKIES_PATH: /run/youto-secrets/youtube_cookies.txt
+    volumes:
+      - ./secrets:/run/youto-secrets:ro
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     depends_on:
       postgres:

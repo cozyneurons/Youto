@@ -1,11 +1,21 @@
 def extract_video_task(video_id: str, lesson_id: int):
     """
-    Async task: fetch captions and full metadata (like description) for a video
-    and update the Lesson record.
-    Retries up to 3 times on failure with exponential back-off.
+    Background task: fetch the timestamped transcript and full metadata (like the
+    description) for a video and update the Lesson record.
+
+    Status afterwards: ``completed`` (transcript saved), ``no_transcript`` (the video
+    has no captions or is unavailable; not retried), or ``pending_retry`` / ``failed``
+    after 3 attempts (YouTube blocked the request or something broke). The
+    retry-extractions cron re-queues ``pending_retry``. ``extraction_error`` starts
+    with the reason, e.g. ``blocked: ...``.
     """
     from app.services.database import SessionLocal
-    from app.services.youtube_service import get_captions, extract_video_metadata
+    from app.services.transcript_service import save_transcript
+    from app.services.youtube_service import (
+        TranscriptUnavailable,
+        extract_video_metadata,
+        get_transcript,
+    )
     from app.models.lesson import Lesson
     from app.utils.logger import logger
 
@@ -29,8 +39,13 @@ def extract_video_task(video_id: str, lesson_id: int):
         existing_transcript = lesson.transcript
         db.commit()
 
-        # Fetch transcript
-        transcript_text = get_captions(video_id)
+        transcript = None
+        failure = None
+        try:
+            transcript = get_transcript(video_id)
+        except TranscriptUnavailable as exc:
+            failure = exc
+        transcript_text = transcript.text if transcript else None
 
         # Fetch individual video metadata for description if it's empty
         description = None
@@ -59,15 +74,23 @@ def extract_video_task(video_id: str, lesson_id: int):
         lesson = db.get(Lesson, lesson_id)
         if lesson is None:
             return
-        if transcript_text:
-            lesson.transcript = transcript_text
+        if transcript:
+            save_transcript(db, lesson, transcript)
         # Re-checked on the fresh row so a description written meanwhile is kept.
         if description and not lesson.description:
             lesson.description = description
 
-        # Mark as completed
-        lesson.extraction_status = "completed"
-        lesson.extraction_error = None
+        if failure is None:
+            lesson.extraction_status = "completed"
+            lesson.extraction_error = None
+        elif failure.permanent:
+            lesson.extraction_status = "no_transcript"
+            lesson.extraction_error = f"{failure.reason}: {failure}"
+        else:
+            lesson.extraction_error = f"{failure.reason}: {failure}"
+            lesson.extraction_status = (
+                "failed" if (lesson.extraction_attempts or 0) >= 3 else "pending_retry"
+            )
         db.commit()
     except Exception as exc:
         logger.error(f"Failed to extract video {video_id}: {exc}")
