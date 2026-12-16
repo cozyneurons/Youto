@@ -26,7 +26,7 @@ redis==5.0.6
 
 # YouTube extraction
 yt-dlp==2026.8.19
-youtube-transcript-api==0.6.2
+youtube-transcript-api==1.2.6
 
 # AI / LLM
 google-generativeai==0.8.6
