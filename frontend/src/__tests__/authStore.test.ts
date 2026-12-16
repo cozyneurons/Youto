@@ -53,20 +53,54 @@ describe("useAuthStore", () => {
     expect(ls.getRefreshToken()).toBe("refresh-xyz");
   });
 
-  it("persists tokens after signup so later requests are authenticated", async () => {
-    vi.spyOn(authService, "signup").mockResolvedValue({
-      access_token: "access-abc",
-      refresh_token: "refresh-xyz",
-      token_type: "bearer",
-      user: sampleUser,
-    });
+  it("does not sign in after signup: the email link does that", async () => {
+    const signup = vi
+      .spyOn(authService, "signup")
+      .mockResolvedValue({ message: "Check your email to verify your account." });
 
     await useAuthStore.getState().signup("learner@youto.app", "password123", "Learner");
 
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(signup).toHaveBeenCalledWith("learner@youto.app", "password123", "Learner");
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(ls.getToken()).toBeNull();
+  });
+
+  it.each([
+    ["startDemo", "startGuest", () => useAuthStore.getState().startDemo()],
+    ["verifyEmail", "verifyEmail", () => useAuthStore.getState().verifyEmail("tok")],
+    ["resetPassword", "resetPassword", () => useAuthStore.getState().resetPassword("tok", "pw")],
+  ] as const)("%s persists the session like login", async (_name, method, action) => {
+    const user = { ...sampleUser, is_guest: method === "startGuest" };
+    vi.spyOn(authService, method).mockResolvedValue({
+      access_token: "access-abc",
+      refresh_token: "refresh-xyz",
+      token_type: "bearer",
+      user,
+    });
+
+    await action();
+
+    const state = useAuthStore.getState();
+    expect(state.isAuthenticated).toBe(true);
+    expect(state.user?.is_guest).toBe(method === "startGuest");
     expect(ls.getToken()).toBe("access-abc");
     expect(ls.getRefreshToken()).toBe("refresh-xyz");
-    expect(ls.getUser()?.email).toBe("learner@youto.app");
+    expect(ls.getUser()?.is_guest).toBe(method === "startGuest");
+  });
+
+  it("keeps the visitor signed out when the demo is full", async () => {
+    vi.spyOn(authService, "startGuest").mockRejectedValue(
+      new AxiosError("Too Many Requests", "ERR_BAD_REQUEST", undefined, null, {
+        status: 429,
+        data: { detail: { code: "guest_cap", message: "The demo is busy today." } },
+      } as AxiosResponse)
+    );
+
+    await expect(useAuthStore.getState().startDemo()).rejects.toBeTruthy();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().isLoading).toBe(false);
+    expect(ls.getToken()).toBeNull();
   });
 
   it("stores FastAPI validation errors as readable text", async () => {

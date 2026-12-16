@@ -61,13 +61,14 @@ export default function ProfilePage() {
           {saved && <div className="success-banner">Profile updated!</div>}
 
           <label className="field-label" htmlFor="profile-email">
-            Email
+            {user?.is_guest ? "Account" : "Email"}
           </label>
           <input
             id="profile-email"
-            type="email"
+            type={user?.is_guest ? "text" : "email"}
             className="field-input"
-            value={user?.email || ""}
+            // A demo account's address is a placeholder; never show it.
+            value={user?.is_guest ? "Guest (demo account)" : user?.email || ""}
             disabled
           />
 

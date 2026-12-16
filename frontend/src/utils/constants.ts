@@ -14,3 +14,11 @@ export const ROUTES = {
 
 export const NOTES_AUTOSAVE_DELAY_MS = 1200;
 export const MAX_PLAYLIST_VIDEOS = 300;
+
+// Auth: the API accepts passwords of 8 to 128 characters.
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;
+/** Seconds a visitor waits between two "resend verification email" requests. */
+export const RESEND_COOLDOWN_S = 60;
+/** How long the "You're in" card shows before the dashboard opens. */
+export const VERIFIED_REDIRECT_MS = 1200;

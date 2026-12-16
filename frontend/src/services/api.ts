@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { API_BASE_URL } from "../utils/constants";
 import { ls } from "../utils/localStorage";
 import { redirectToLogin } from "../utils/navigation";
+import { useUIStore } from "../store/uiStore";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -30,9 +31,20 @@ api.interceptors.response.use(
   (err) => Promise.reject(err)
 ); // MUST reject, otherwise Axios treats it as success
 
-// Auth endpoints answer 401 for bad credentials or a bad refresh token. That is an error for
-// the caller to show, never a reason to refresh (FE-3).
-const AUTH_ENDPOINT = /\/api\/auth\/(login|signup|google-oauth|refresh|logout)(\/|\?|$)/;
+// Auth endpoints answer 401/403 for bad credentials, an unverified email or a bad token. That
+// is an error for the caller to show, never a reason to refresh (FE-3).
+const AUTH_ENDPOINT =
+  /\/api\/auth\/(login|signup|google-oauth|refresh|logout|verify-email|resend-verification|forgot-password|reset-password|guest)(\/|\?|$)/;
+
+/** A demo account used up a feature: ask the visitor to sign up. The caller still gets the error. */
+function openSignupPromptOnGuestLimit(err: AxiosError) {
+  const detail = (err.response?.data as { detail?: unknown } | undefined)?.detail;
+  if (err.response?.status !== 403 || !detail || typeof detail !== "object") return;
+  const { code, feature } = detail as { code?: unknown; feature?: unknown };
+  if (code === "guest_limit") {
+    useUIStore.getState().openSignupPrompt(typeof feature === "string" ? feature : undefined);
+  }
+}
 
 type RetriableRequest = InternalAxiosRequestConfig & { _retry?: boolean };
 type Waiter = { resolve: (token: string) => void; reject: (err: unknown) => void };
@@ -55,6 +67,7 @@ const retryWith = (req: RetriableRequest, token: string) => {
 api.interceptors.response.use(
   (res) => res,
   async (err: AxiosError) => {
+    openSignupPromptOnGuestLimit(err);
     const req = err.config as RetriableRequest | undefined;
     // Each request is retried at most once, so a 401 that survives a refresh (for example a
     // missing bearer header, which FastAPI >= 0.133 answers with 401) can't loop.
