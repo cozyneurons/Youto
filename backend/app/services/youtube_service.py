@@ -6,11 +6,14 @@ No API key required — works with any public YouTube playlist URL.
 from __future__ import annotations
 
 import itertools
+import json
 import re
+from dataclasses import dataclass
 from typing import Any, Dict, List
 
 import yt_dlp
 
+from app.services.youtube_cookies import cookies_configured, ydl_cookie_options
 from app.utils.constants import MAX_PLAYLIST_VIDEOS
 from app.utils.logger import logger
 
@@ -74,28 +77,224 @@ def extract_playlist_info(url: str, max_videos: int | None = None) -> Dict[str, 
     }
 
 
-def _find_cookies_file() -> str | None:
-    """Find any available cookies.txt file for authenticated YouTube scraping."""
-    import os
-    from app.config import settings
+# --- Transcripts --------------------------------------------------------------------
 
-    candidates = [
-        getattr(settings, "YOUTUBE_COOKIES_PATH", None),
-        os.getenv("YOUTUBE_COOKIES_PATH"),
-        "/app/cookies.txt",
-        "/app/cookies/cookies.txt",
-        "/home/ubuntu/youto/cookies.txt",
-        "cookies.txt",
-    ]
-    for c in candidates:
-        if not c:
+ENGLISH_CODES = ("en", "en-US", "en-GB")
+_MAX_ERROR_CHARS = 300
+
+
+@dataclass(frozen=True)
+class TranscriptSegment:
+    """One caption line: when it appears (ms from the start), for how long, and its text."""
+
+    start_ms: int
+    duration_ms: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Transcript:
+    segments: List[TranscriptSegment]
+    language: str
+    is_generated: bool
+    source: str  # "youtube-transcript-api" or "yt-dlp"
+
+    @property
+    def text(self) -> str:
+        return " ".join(segment.text for segment in self.segments)
+
+
+class TranscriptUnavailable(Exception):
+    """No transcript could be fetched.
+
+    ``reason`` is one of:
+    - ``blocked``: YouTube refused the request (bot check, IP block, sign-in needed).
+      Worth retrying, usually after fixing the cookies.
+    - ``no_captions``: the video has no captions YouTube will serve.
+    - ``video_unavailable``: private, removed or otherwise unplayable.
+    - ``error``: anything else (network, parsing).
+    """
+
+    PERMANENT_REASONS = ("no_captions", "video_unavailable")
+
+    def __init__(self, reason: str, message: str):
+        super().__init__(message[:_MAX_ERROR_CHARS])
+        self.reason = reason
+
+    @property
+    def permanent(self) -> bool:
+        return self.reason in self.PERMANENT_REASONS
+
+
+def _clean_caption_text(text: str) -> str:
+    return " ".join((text or "").split())
+
+
+def _segment(start_s: float, duration_s: float, text: str) -> TranscriptSegment | None:
+    cleaned = _clean_caption_text(text)
+    if not cleaned:
+        return None
+    return TranscriptSegment(
+        start_ms=max(0, round(start_s * 1000)),
+        duration_ms=max(0, round(duration_s * 1000)),
+        text=cleaned,
+    )
+
+
+def parse_json3_events(data: Dict[str, Any]) -> List[TranscriptSegment]:
+    """Turn a YouTube ``json3`` caption file into segments, keeping the timestamps."""
+    segments: List[TranscriptSegment] = []
+    for event in data.get("events") or []:
+        segs = event.get("segs")
+        if not segs:
             continue
-        try:
-            if os.path.isfile(c) and os.path.getsize(c) > 0:
-                return c
-        except OSError:
-            continue
+        segment = _segment(
+            (event.get("tStartMs") or 0) / 1000,
+            (event.get("dDurationMs") or 0) / 1000,
+            "".join(seg.get("utf8", "") for seg in segs),
+        )
+        if segment:
+            segments.append(segment)
+    return segments
+
+
+def _pick_json3_track(info: Dict[str, Any]) -> tuple[str, bool, str] | None:
+    """Choose the caption track to use: (language, is_generated, url) or None.
+
+    Prefers English captions written by a person, then YouTube's automatic English
+    captions, then the video's own language.
+    """
+    manual = {k: v for k, v in (info.get("subtitles") or {}).items() if k != "live_chat"}
+    auto = info.get("automatic_captions") or {}
+
+    def json3_url(tracks: List[Dict[str, Any]]) -> str | None:
+        return next((t["url"] for t in tracks if t.get("ext") == "json3" and t.get("url")), None)
+
+    english_manual = list(ENGLISH_CODES) + sorted(k for k in manual if k.startswith("en-"))
+    for lang in english_manual:
+        url = json3_url(manual.get(lang) or [])
+        if url:
+            return lang, False, url
+    for lang in ("en-orig", *ENGLISH_CODES):
+        url = json3_url(auto.get(lang) or [])
+        if url:
+            return lang.removesuffix("-orig"), True, url
+    for lang, tracks in sorted(manual.items()):
+        url = json3_url(tracks)
+        if url:
+            return lang, False, url
+    for lang, tracks in sorted(auto.items()):
+        if lang.endswith("-orig"):
+            url = json3_url(tracks)
+            if url:
+                return lang.removesuffix("-orig"), True, url
     return None
+
+
+_BLOCKED_MARKERS = (
+    "not a bot",
+    "sign in to confirm",
+    "http error 429",
+    "too many requests",
+    "age-restricted",
+    "inappropriate for some users",
+    "rate-limited",
+    "try again later",
+)
+_UNAVAILABLE_MARKERS = (
+    "video unavailable",
+    "private video",
+    "has been removed",
+    "video is not available",
+    "account associated with this video has been terminated",
+)
+
+
+def _classify_ytdlp_error(message: str) -> str:
+    lowered = message.lower()
+    if any(marker in lowered for marker in _BLOCKED_MARKERS):
+        return "blocked"
+    if any(marker in lowered for marker in _UNAVAILABLE_MARKERS):
+        return "video_unavailable"
+    return "error"
+
+
+def _fetch_with_ytdlp(video_id: str) -> Transcript:
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "noplaylist": True,
+        # Formats can be missing (no JS runtime, PO tokens); captions don't need them.
+        "ignore_no_formats_error": True,
+    }
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    try:
+        with ydl_cookie_options() as cookie_opts:
+            with yt_dlp.YoutubeDL({**ydl_opts, **cookie_opts}) as ydl:
+                info = ydl.extract_info(url, download=False) or {}
+                track = _pick_json3_track(info)
+                if track is None:
+                    raise TranscriptUnavailable("no_captions", "The video has no captions")
+                language, is_generated, track_url = track
+                # ydl.urlopen sends the same cookies and headers as the page request.
+                with ydl.urlopen(track_url) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+    except TranscriptUnavailable:
+        raise
+    except yt_dlp.utils.DownloadError as exc:
+        message = str(exc).removeprefix("ERROR: ")
+        raise TranscriptUnavailable(_classify_ytdlp_error(message), message) from exc
+    except Exception as exc:
+        raise TranscriptUnavailable("error", f"yt-dlp: {type(exc).__name__}") from exc
+
+    segments = parse_json3_events(data)
+    if not segments:
+        raise TranscriptUnavailable("no_captions", "The caption track was empty")
+    return Transcript(segments, language, is_generated, "yt-dlp")
+
+
+def _fetch_with_transcript_api(video_id: str) -> Transcript:
+    from youtube_transcript_api import (
+        AgeRestricted,
+        InvalidVideoId,
+        NoTranscriptFound,
+        RequestBlocked,
+        TranscriptsDisabled,
+        VideoUnavailable,
+        VideoUnplayable,
+        YouTubeTranscriptApi,
+    )
+
+    try:
+        listing = YouTubeTranscriptApi().list(video_id)
+        try:
+            chosen = listing.find_transcript(ENGLISH_CODES)
+        except NoTranscriptFound:
+            first = next(iter(listing), None)
+            if first is None:
+                raise TranscriptUnavailable("no_captions", "The video has no captions")
+            chosen = first.translate("en") if first.is_translatable else first
+        fetched = chosen.fetch()
+    except TranscriptUnavailable:
+        raise
+    except (RequestBlocked, AgeRestricted) as exc:  # IpBlocked is a RequestBlocked
+        raise TranscriptUnavailable("blocked", f"{type(exc).__name__} from YouTube") from exc
+    except (TranscriptsDisabled, NoTranscriptFound) as exc:
+        raise TranscriptUnavailable("no_captions", "The video has no captions") from exc
+    except (VideoUnavailable, VideoUnplayable, InvalidVideoId) as exc:
+        raise TranscriptUnavailable("video_unavailable", type(exc).__name__) from exc
+    except Exception as exc:
+        raise TranscriptUnavailable(
+            "error", f"youtube-transcript-api: {type(exc).__name__}"
+        ) from exc
+
+    segments = [s for s in (_segment(x.start, x.duration, x.text) for x in fetched.snippets) if s]
+    if not segments:
+        raise TranscriptUnavailable("no_captions", "The caption track was empty")
+    return Transcript(
+        segments, fetched.language_code, fetched.is_generated, "youtube-transcript-api"
+    )
 
 
 def extract_video_metadata(url: str) -> Dict[str, Any]:
@@ -121,87 +320,56 @@ def extract_video_metadata(url: str) -> Dict[str, Any]:
         except Exception as e:
             logger.warning("YouTube Data API failed for %s: %s", video_id, e)
 
-    cookies_file = _find_cookies_file()
-    ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True}
-    if cookies_file:
-        ydl_opts["cookiefile"] = cookies_file
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "ignore_no_formats_error": True,
+    }
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            return ydl.extract_info(url, download=False) or {}
+        with ydl_cookie_options() as cookie_opts:
+            with yt_dlp.YoutubeDL({**ydl_opts, **cookie_opts}) as ydl:
+                return ydl.extract_info(url, download=False) or {}
     except Exception as e:
         logger.warning("yt-dlp extract_video_metadata failed for %s: %s", url, e)
         return {}
 
 
+def get_transcript(video_id: str) -> Transcript:
+    """Fetch a video's captions with their timestamps.
+
+    Tries yt-dlp with the cookies first when they are set up, since only it can send
+    them (youtube-transcript-api has cookie support switched off), then the other
+    library. Raises ``TranscriptUnavailable`` with the most telling reason when both
+    fail: a definite "no captions" or "video unavailable" beats "blocked".
+    """
+    fetchers = [_fetch_with_transcript_api, _fetch_with_ytdlp]
+    if cookies_configured():
+        fetchers.reverse()
+
+    failures: List[TranscriptUnavailable] = []
+    for fetch in fetchers:
+        try:
+            return fetch(video_id)
+        except TranscriptUnavailable as exc:
+            logger.warning(
+                "%s found no transcript for %s (%s): %s",
+                fetch.__name__.removeprefix("_fetch_with_"),
+                video_id,
+                exc.reason,
+                exc,
+            )
+            failures.append(exc)
+
+    rank = {"no_captions": 0, "video_unavailable": 0, "blocked": 1, "error": 2}
+    raise min(failures, key=lambda exc: rank.get(exc.reason, 3))
+
+
 def get_captions(video_id: str) -> str:
-    """
-    Attempt to fetch auto-generated English captions for a video using youtube-transcript-api.
-    If English isn't natively available, it fetches the first available transcript and translates it.
-    If that fails due to YouTube consent/bot walls, it falls back to parsing JSON3 via yt-dlp.
-    Returns the raw text, or an empty string if unavailable.
-    """
-    cookies_file = _find_cookies_file()
+    """Return a video's transcript as plain text, or "" when none can be fetched."""
     try:
-        from youtube_transcript_api import YouTubeTranscriptApi
-
-        kwargs = {}
-        if cookies_file:
-            kwargs["cookies"] = cookies_file
-        transcript_list = YouTubeTranscriptApi.list_transcripts(video_id, **kwargs)
-
-        try:
-            transcript = transcript_list.find_transcript(["en", "en-US", "en-GB"])
-        except Exception:
-            first_available = next(iter(transcript_list))
-            transcript = first_available.translate("en")
-
-        data = transcript.fetch()
-        text = " ".join([t["text"] for t in data if t.get("text")]).replace("\n", " ").strip()
-        if text:
-            return text
-    except Exception as exc:
-        logger.warning(
-            "youtube-transcript-api failed for %s: %s. Attempting yt-dlp fallback...", video_id, exc
-        )
-        try:
-            import yt_dlp
-            import httpx
-
-            ydl_opts = {
-                "quiet": True,
-                "no_warnings": True,
-                "skip_download": True,
-                "writeautomaticsub": True,
-                "writesubtitles": True,
-                "subtitleslangs": ["en", "en-US", "en-GB"],
-                "subtitlesformat": "json3",
-            }
-            if cookies_file:
-                ydl_opts["cookiefile"] = cookies_file
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(
-                    f"https://www.youtube.com/watch?v={video_id}", download=False
-                )
-                info = info or {}
-                subs = (info.get("subtitles") or {}).get("en", [])
-                if not subs:
-                    subs = (info.get("automatic_captions") or {}).get("en", [])
-                url = next((s["url"] for s in subs if s.get("ext") == "json3"), None)
-                if url:
-                    resp = httpx.get(url, timeout=15.0)
-                    if resp.status_code == 200 and resp.text:
-                        data = resp.json()
-                        events = data.get("events", [])
-                        text = " ".join(
-                            [
-                                "".join([seg.get("utf8", "") for seg in ev.get("segs", [])])
-                                for ev in events
-                            ]
-                        )
-                        return text.replace("\n", " ").strip()
-        except Exception as yt_exc:
-            logger.error("yt-dlp fallback failed for %s: %s", video_id, yt_exc)
-
+        return get_transcript(video_id).text
+    except TranscriptUnavailable:
         return ""
 
 

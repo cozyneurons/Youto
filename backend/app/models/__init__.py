@@ -6,5 +6,15 @@ from app.models.progress import Progress
 from app.models.user_stats import UserStats
 from app.models.notification import Notification
 from app.models.course_share import CourseShare
+from app.models.transcript_segment import TranscriptSegment
 
-__all__ = ["User", "Course", "Lesson", "Progress", "UserStats", "Notification", "CourseShare"]
+__all__ = [
+    "User",
+    "Course",
+    "Lesson",
+    "Progress",
+    "UserStats",
+    "Notification",
+    "CourseShare",
+    "TranscriptSegment",
+]
