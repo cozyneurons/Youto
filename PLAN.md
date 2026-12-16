@@ -58,7 +58,7 @@ Each item = one small PR with a regression test where applicable.
 
 ## Follow-ups from the Dec 2026 hardening review
 Deferred on purpose (needs a decision, a server change, or a later release):
-- [ ] **Password auth is dead UI but live API** (`/api/auth/signup`, `/login`). Pre-registering a victim's email then lets the attacker into the account the victim later opens with Google. Decide: disable password auth behind a setting, or add email verification.
+- [x] **Password auth is dead UI but live API** (`/api/auth/signup`, `/login`). Pre-registering a victim's email then lets the attacker into the account the victim later opens with Google. (Done 2026-12-16: password accounts must verify their email before login, and Google sign-in into an unverified account discards its password. See Progress §22.)
 - [ ] Per-IP rate limits for login/signup: needs uvicorn `--proxy-headers` with a trusted proxy (uvicorn ≥ 0.31 for CIDR) first.
 - [ ] Refresh-token reuse detection (revoke the token family); only after the new frontend refresh flow has been live a while.
 - [ ] WebSocket ticket: single use and bound to a course (claim optional at first, since Vercel and the API deploy separately).
