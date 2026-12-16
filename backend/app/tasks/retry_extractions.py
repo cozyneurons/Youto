@@ -1,5 +1,5 @@
 from fastapi import BackgroundTasks
-from app.services.database import SessionLocal
+from app.services import database
 from app.models.lesson import Lesson
 from app.services.youtube_service import extract_video_id_from_url
 from app.tasks.extract_video import extract_video_task
@@ -8,7 +8,7 @@ from app.utils.logger import logger
 
 def retry_incomplete_extractions(background_tasks: BackgroundTasks):
     """Find and re-queue any lessons that failed to extract or got stuck processing."""
-    db = SessionLocal()
+    db = database.SessionLocal()
     try:
         # Find lessons that are pending_retry, or stuck in processing/pending
         # (Assuming if they are stuck in processing for a while, we should just retry them.
@@ -46,3 +46,32 @@ def retry_incomplete_extractions(background_tasks: BackgroundTasks):
         return count
     finally:
         db.close()
+
+
+# Alert when at least this many lessons were blocked in the last day and blocked
+# outnumbers completed, i.e. YouTube is refusing nearly everything.
+BLOCKED_ALERT_MIN = 3
+
+
+def transcript_health() -> dict:
+    """Count transcript attempts of the last 24 hours that were blocked or completed.
+
+    ``cookies_need_replacing`` is true when YouTube blocked most of them, which in
+    production means the cookies file has expired. The scheduled job fails on it,
+    so GitHub emails the owner.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    db = database.SessionLocal()
+    try:
+        recent = db.query(Lesson).filter(Lesson.processing_started_at >= since)
+        blocked = recent.filter(Lesson.extraction_error.like("blocked:%")).count()
+        completed = recent.filter(Lesson.extraction_status == "completed").count()
+    finally:
+        db.close()
+    return {
+        "blocked_24h": blocked,
+        "completed_24h": completed,
+        "cookies_need_replacing": blocked >= BLOCKED_ALERT_MIN and blocked > completed,
+    }

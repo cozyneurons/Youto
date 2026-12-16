@@ -490,3 +490,61 @@ def test_backfill_stops_when_youtube_keeps_blocking(task_db, db_session, test_us
 
     assert counts["blocked"] == 2
     assert pauses == [7]
+
+
+# --- Cookie expiry alert -------------------------------------------------------------
+
+
+def _attempt(db, user, status, error=None, hours_ago=1):
+    from datetime import datetime, timedelta, timezone
+
+    started = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    return _lesson(
+        db, user, extraction_status=status, extraction_error=error, processing_started_at=started
+    )
+
+
+def test_health_flags_cookies_when_most_attempts_are_blocked(task_db, db_session, test_user):
+    from app.tasks.retry_extractions import transcript_health
+
+    for _ in range(3):
+        _attempt(db_session, test_user, "pending_retry", "blocked: not a bot")
+    _attempt(db_session, test_user, "completed")
+    _attempt(db_session, test_user, "failed", "blocked: old", hours_ago=30)  # too old
+
+    assert transcript_health() == {
+        "blocked_24h": 3,
+        "completed_24h": 1,
+        "cookies_need_replacing": True,
+    }
+
+
+def test_health_ignores_a_few_blocked_videos_among_successes(task_db, db_session, test_user):
+    from app.tasks.retry_extractions import transcript_health
+
+    for _ in range(3):
+        _attempt(db_session, test_user, "failed", "blocked: age-restricted")
+    for _ in range(4):
+        _attempt(db_session, test_user, "completed")
+    _attempt(db_session, test_user, "no_transcript", "no_captions: none")
+
+    assert transcript_health()["cookies_need_replacing"] is False
+
+
+def test_retry_cron_reports_transcript_health(task_db, client, db_session, test_user, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "CRON_SECRET", "cron-secret-for-tests-0123456789")
+    monkeypatch.setattr("app.tasks.retry_extractions.retry_incomplete_extractions", lambda bg: 0)
+    _attempt(db_session, test_user, "completed")
+
+    resp = client.post(
+        "/api/cron/retry-extractions",
+        headers={"X-Cron-Secret": "cron-secret-for-tests-0123456789"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["transcripts"] == {
+        "blocked_24h": 0,
+        "completed_24h": 1,
+        "cookies_need_replacing": False,
+    }

@@ -475,7 +475,7 @@ tail -f ~/backfill.log
 $C exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT extraction_status, count(*), count(transcript) AS with_transcript FROM lessons GROUP BY 1;"'
 ```
 
-When most new lessons end up `failed` with `blocked:`, the cookies have expired: export and install them again.
+**Knowing when they expire:** cookies usually last weeks to a couple of months, and die early if you sign out of the account or change its password. The 6-hourly `retry-extractions` job (`scheduled-jobs.yml`) reads `transcripts` from the endpoint's answer and **fails with "YouTube cookies need replacing"** when at least 3 lessons were blocked in the last 24 hours and blocked outnumbers completed. GitHub emails you about the failed run. Then export and install new cookies as above, and run the backfill once: the cron gives up on a lesson after 3 blocked attempts, and the backfill picks those up again.
 
 ---
 

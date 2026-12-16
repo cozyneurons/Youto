@@ -102,11 +102,13 @@ def check_overdue():
 def retry_extractions(background_tasks: BackgroundTasks):
     """Retry failed video extractions, delete imports that died mid-way and expired guests.
 
-    Requires the X-Cron-Secret header.
+    ``transcripts`` reports the last day's blocked and completed transcript attempts;
+    the scheduled job fails when ``cookies_need_replacing`` is true. Requires the
+    X-Cron-Secret header.
     """
     from app.tasks.cleanup_guests import cleanup_expired_guests
     from app.tasks.cleanup_imports import cleanup_stuck_imports
-    from app.tasks.retry_extractions import retry_incomplete_extractions
+    from app.tasks.retry_extractions import retry_incomplete_extractions, transcript_health
 
     removed = cleanup_stuck_imports()
     removed_guests = cleanup_expired_guests()
@@ -120,4 +122,5 @@ def retry_extractions(background_tasks: BackgroundTasks):
         "queued": queued_count,
         "removed_imports": removed,
         "removed_guests": removed_guests,
+        "transcripts": transcript_health(),
     }
