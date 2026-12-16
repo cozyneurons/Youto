@@ -25,7 +25,7 @@ redis==5.0.6
 # (Removed Celery)
 
 # YouTube extraction
-yt-dlp==2026.8.19
+yt-dlp==2026.12.12
 youtube-transcript-api==0.6.2
 
 # AI / LLM
