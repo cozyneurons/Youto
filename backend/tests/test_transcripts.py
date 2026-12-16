@@ -135,6 +135,16 @@ class _FakeYDL:
             raise _FakeYDL.error
         return _FakeYDL.info
 
+    signed_in = True
+
+    def get_info_extractor(self, key):
+        assert key == "Youtube"
+
+        class _IE:
+            is_authenticated = _FakeYDL.signed_in
+
+        return _IE()
+
     def urlopen(self, url):
         import io
 
@@ -145,6 +155,7 @@ class _FakeYDL:
 @pytest.fixture()
 def fake_ydl(monkeypatch):
     _FakeYDL.instances, _FakeYDL.info, _FakeYDL.error, _FakeYDL.body = [], {}, None, b""
+    _FakeYDL.signed_in = True
     monkeypatch.setattr(youtube_service.yt_dlp, "YoutubeDL", _FakeYDL)
     return _FakeYDL
 
@@ -178,6 +189,33 @@ def test_ytdlp_without_captions_is_permanent(fake_ydl):
         youtube_service._fetch_with_ytdlp(VIDEO)
     assert caught.value.reason == "no_captions"
     assert caught.value.permanent
+
+
+def test_ytdlp_signed_out_answer_without_captions_is_not_final(fake_ydl, monkeypatch):
+    """Regression: a signed-out client offers no captions; that isn't "no captions"."""
+    fake_ydl.info = {"title": "has captions really"}
+    fake_ydl.signed_in = False
+
+    monkeypatch.setattr(youtube_service, "ydl_cookie_options", _cookie_opts({"cookiefile": "c"}))
+    with pytest.raises(TranscriptUnavailable) as caught:
+        youtube_service._fetch_with_ytdlp(VIDEO)
+    assert caught.value.reason == "blocked"  # the cookies aren't a signed-in session
+
+    monkeypatch.setattr(youtube_service, "ydl_cookie_options", _cookie_opts({}))
+    with pytest.raises(TranscriptUnavailable) as caught:
+        youtube_service._fetch_with_ytdlp(VIDEO)
+    assert caught.value.reason == "error"
+    assert not caught.value.permanent
+
+
+def _cookie_opts(opts):
+    import contextlib
+
+    @contextlib.contextmanager
+    def fake():
+        yield opts
+
+    return fake
 
 
 class _FakeSnippet:
