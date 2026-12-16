@@ -90,7 +90,10 @@ api.interceptors.response.use(
 
     const sent = ls.getRefreshToken();
     if (!sent) {
-      redirectToLogin();
+      // Only a signed-in request (it carried a token) means the session ended. A request sent
+      // without one, e.g. a poll that raced a sign-out, must not yank a signed-out visitor
+      // off a public page such as /signup.
+      if (req.headers?.Authorization) redirectToLogin();
       return Promise.reject(err);
     }
 

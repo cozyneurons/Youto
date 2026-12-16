@@ -139,6 +139,26 @@ describe("api 401 handling", () => {
     expect(redirectToLogin).not.toHaveBeenCalled();
   });
 
+  it("does not redirect a signed-out visitor when a request without a token gets 401", async () => {
+    // e.g. a notifications poll that raced a sign-out while the user heads to /signup.
+    mockAdapter(() => 401);
+
+    await expect(api.get("/api/notifications/")).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
+
+  it("redirects to login when a signed-in request gets 401 and there is no refresh token", async () => {
+    ls.setToken("access-1");
+    mockAdapter(() => 401);
+
+    await expect(api.get("/api/courses/")).rejects.toMatchObject({ response: { status: 401 } });
+
+    expect(redirectToLogin).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     "/api/auth/login",
     "/api/auth/signup",
