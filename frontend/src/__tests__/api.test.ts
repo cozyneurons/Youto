@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "../services/api";
 import { ls } from "../utils/localStorage";
 import { redirectToLogin } from "../utils/navigation";
+import { useUIStore } from "../store/uiStore";
 
 vi.mock("../utils/navigation", () => ({ redirectToLogin: vi.fn() }));
 
@@ -12,9 +13,9 @@ function response(config: InternalAxiosRequestConfig, status: number, data: unkn
   return { data, status, statusText: "", headers: {}, config } as AxiosResponse;
 }
 
-function httpError(status: number, config = {} as InternalAxiosRequestConfig) {
+function httpError(status: number, config = {} as InternalAxiosRequestConfig, data: unknown = {}) {
   return new AxiosError(`HTTP ${status}`, "ERR_BAD_RESPONSE", config, null, {
-    ...response(config, status),
+    ...response(config, status, data),
   });
 }
 
@@ -136,5 +137,97 @@ describe("api 401 handling", () => {
 
     expect(adapter).toHaveBeenCalledTimes(2);
     expect(redirectToLogin).not.toHaveBeenCalled();
+  });
+
+  it("does not redirect a signed-out visitor when a request without a token gets 401", async () => {
+    // e.g. a notifications poll that raced a sign-out while the user heads to /signup.
+    mockAdapter(() => 401);
+
+    await expect(api.get("/api/notifications/")).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
+
+  it("redirects to login when a signed-in request gets 401 and there is no refresh token", async () => {
+    ls.setToken("access-1");
+    mockAdapter(() => 401);
+
+    await expect(api.get("/api/courses/")).rejects.toMatchObject({ response: { status: 401 } });
+
+    expect(redirectToLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "/api/auth/login",
+    "/api/auth/signup",
+    "/api/auth/verify-email",
+    "/api/auth/resend-verification",
+    "/api/auth/forgot-password",
+    "/api/auth/reset-password",
+    "/api/auth/guest",
+  ])("never refreshes when %s answers 401", async (url) => {
+    ls.setToken("access-1");
+    ls.setRefreshToken("refresh-1");
+    const post = vi.spyOn(axios, "post");
+    mockAdapter(() => 401);
+
+    await expect(api.post(url, {})).rejects.toMatchObject({ response: { status: 401 } });
+
+    expect(post).not.toHaveBeenCalled();
+    expect(redirectToLogin).not.toHaveBeenCalled();
+    expect(ls.getRefreshToken()).toBe("refresh-1");
+  });
+});
+
+describe("api guest_limit handling", () => {
+  const originalAdapter = api.defaults.adapter;
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(redirectToLogin).mockClear();
+    useUIStore.setState({ signupPrompt: null });
+  });
+
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+    vi.restoreAllMocks();
+  });
+
+  const guestLimit = {
+    detail: {
+      code: "guest_limit",
+      feature: "summary",
+      message: "You've used your free demo summary.",
+    },
+  };
+
+  it("opens the sign-up prompt, rejects, and does not refresh", async () => {
+    ls.setToken("access-1");
+    ls.setRefreshToken("refresh-1");
+    const post = vi.spyOn(axios, "post");
+    api.defaults.adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      throw httpError(403, config, guestLimit);
+    });
+
+    await expect(api.post("/api/lessons/3/generate-summary")).rejects.toMatchObject({
+      response: { status: 403 },
+    });
+
+    expect(useUIStore.getState().signupPrompt).toEqual({ feature: "summary" });
+    expect(post).not.toHaveBeenCalled();
+    expect(redirectToLogin).not.toHaveBeenCalled();
+    expect(ls.getToken()).toBe("access-1");
+  });
+
+  it("leaves the prompt closed for other 403s", async () => {
+    api.defaults.adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      throw httpError(403, config, { detail: "Not your course" });
+    });
+
+    await expect(api.get("/api/courses/9")).rejects.toMatchObject({ response: { status: 403 } });
+
+    expect(useUIStore.getState().signupPrompt).toBeNull();
   });
 });

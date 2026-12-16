@@ -132,6 +132,14 @@ GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com
 # ── CORS ─────────────────────────────────────────────────────────────────────
 ALLOWED_ORIGINS=["https://youto.app","https://www.youto.app"]
 
+# ── Email links & guest demo ─────────────────────────────────────────────────
+# Links in verification / password reset emails point here.
+FRONTEND_URL=https://youto.app
+# Optional (defaults shown): guest accounts per UTC day, lifetime, playlist cap.
+# GUEST_DAILY_CAP=50
+# GUEST_TTL_HOURS=24
+# GUEST_MAX_PLAYLIST_VIDEOS=15
+
 # ── External APIs ────────────────────────────────────────────────────────────
 YOUTUBE_API_KEY=YOUR_YOUTUBE_API_KEY
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY

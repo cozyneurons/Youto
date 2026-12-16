@@ -32,6 +32,9 @@ indent-style = "space"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+markers = [
+    "real_rate_limit: use the real Redis-backed rate-limit counter instead of per-test memory",
+]
 
 [tool.coverage.run]
 source = ["app"]

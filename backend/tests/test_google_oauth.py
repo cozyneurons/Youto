@@ -30,7 +30,7 @@ def _install(monkeypatch, tokeninfo, userinfo=None):
         "_client",
         lambda: httpx.Client(transport=httpx.MockTransport(handler)),
     )
-    monkeypatch.setattr("app.routes.auth.send_welcome_email", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.account_service.send_welcome_email", lambda *a, **k: None)
     return calls
 
 

@@ -142,20 +142,16 @@ def test_websocket_accepts_joined_friend(ws_client, db_session, test_user, forei
         ws.send_text("ping")
 
 
-# ── Welcome email runs after the response ────────────────────────────────────
+# ── Signup email runs after the response ─────────────────────────────────────
 
 
-def test_signup_sends_welcome_email_in_background(client, monkeypatch):
-    sent = []
-    monkeypatch.setattr(
-        "app.routes.auth.send_welcome_email", lambda email, name: sent.append(email)
-    )
+def test_signup_sends_verification_email_in_background(client, outbox):
     resp = client.post(
         "/api/auth/signup",
         json={"email": "new@example.com", "password": "a-strong-password"},
     )
-    assert resp.status_code == 200
-    assert sent == ["new@example.com"]
+    assert resp.status_code == 202
+    assert [(kind, email) for kind, email, _ in outbox] == [("verify", "new@example.com")]
 
 
 # ── Model names come from config ─────────────────────────────────────────────

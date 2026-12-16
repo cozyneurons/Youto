@@ -27,6 +27,9 @@ class Limit:
 # reliable, and per-account limits are what stop password guessing.
 LOGIN = Limit("login", max_hits=10, window_seconds=15 * 60)
 SIGNUP = Limit("signup", max_hits=5, window_seconds=60 * 60)
+# Both send email to an address the caller names, so they are limited per email.
+RESEND_VERIFICATION = Limit("resend-verification", max_hits=3, window_seconds=60 * 60)
+FORGOT_PASSWORD = Limit("forgot-password", max_hits=3, window_seconds=60 * 60)
 GENERATE_SUMMARY = Limit("generate-summary", max_hits=20, window_seconds=60 * 60)
 RECOMMENDATIONS = Limit("recommendations", max_hits=10, window_seconds=60 * 60)
 PLAYLIST_EXTRACT = Limit("playlist-extract", max_hits=10, window_seconds=60 * 60)

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
 import { useNotificationStore } from "../../store/notificationStore";
+import GuestBanner from "./GuestBanner";
 
 export default function Navbar() {
   const { user, isAuthenticated } = useAuthStore();
@@ -18,7 +19,7 @@ export default function Navbar() {
 
   const toggleNotifications = () => setShowNotifications((prev) => !prev);
 
-  return (
+  const nav = (
     <nav className="navbar">
       {/* Left Navigation Group */}
       <div className="navbar-left">
@@ -170,8 +171,8 @@ export default function Navbar() {
             <Link
               to="/profile"
               className="avatar"
-              title="Profile"
-              aria-label="Profile"
+              title={user?.is_guest ? "Guest (demo)" : "Profile"}
+              aria-label={user?.is_guest ? "Profile (guest demo account)" : "Profile"}
               style={{ marginLeft: "4px", cursor: "pointer" }}
             >
               {user?.name?.charAt(0).toUpperCase() || "U"}
@@ -190,5 +191,12 @@ export default function Navbar() {
         )}
       </div>
     </nav>
+  );
+
+  return (
+    <>
+      {nav}
+      <GuestBanner />
+    </>
   );
 }

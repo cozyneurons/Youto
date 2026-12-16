@@ -1,7 +1,9 @@
 """Auth endpoint tests using shared test fixtures."""
 
+from tests.conftest import token_from_link
 
-def test_signup_success(client):
+
+def test_signup_success(client, outbox):
     resp = client.post(
         "/api/auth/signup",
         json={
@@ -10,25 +12,32 @@ def test_signup_success(client):
             "name": "Test User",
         },
     )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "access_token" in data
-    assert data["user"]["email"] == "newuser@example.com"
+    assert resp.status_code == 202
+    assert resp.json() == {"message": "Check your email to verify your account."}
+    assert "access_token" not in resp.text
+    assert [(kind, email) for kind, email, _ in outbox] == [("verify", "newuser@example.com")]
 
 
-def test_signup_duplicate_email(client):
+def test_signup_duplicate_email_looks_the_same(client, outbox):
     payload = {"email": "dup@example.com", "password": "password123"}
     first = client.post("/api/auth/signup", json=payload)
-    assert first.status_code == 200
-    resp = client.post("/api/auth/signup", json=payload)
-    assert resp.status_code == 400
+    second = client.post("/api/auth/signup", json=payload)
+    assert first.status_code == second.status_code == 202
+    assert first.json() == second.json()
 
 
-def test_login_success(client):
-    signup_resp = client.post(
-        "/api/auth/signup", json={"email": "login@example.com", "password": "pass1234"}
+def _signup_and_verify(client, outbox, email, password):
+    assert (
+        client.post("/api/auth/signup", json={"email": email, "password": password}).status_code
+        == 202
     )
-    assert signup_resp.status_code == 200
+    link = [link for kind, to, link in outbox if kind == "verify" and to == email][-1]
+    resp = client.post("/api/auth/verify-email", json={"token": token_from_link(link)})
+    assert resp.status_code == 200
+
+
+def test_login_success(client, outbox):
+    _signup_and_verify(client, outbox, "login@example.com", "pass1234")
     resp = client.post(
         "/api/auth/login", json={"email": "login@example.com", "password": "pass1234"}
     )
@@ -36,11 +45,8 @@ def test_login_success(client):
     assert "access_token" in resp.json()
 
 
-def test_login_wrong_password(client):
-    signup_resp = client.post(
-        "/api/auth/signup", json={"email": "wp@example.com", "password": "correct123"}
-    )
-    assert signup_resp.status_code == 200
+def test_login_wrong_password(client, outbox):
+    _signup_and_verify(client, outbox, "wp@example.com", "correct123")
     resp = client.post("/api/auth/login", json={"email": "wp@example.com", "password": "wrong999"})
     assert resp.status_code == 401
 

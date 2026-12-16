@@ -60,7 +60,7 @@ def test_canonical_accepts(url, expected):
 def scheduled(monkeypatch):
     calls = []
     monkeypatch.setattr(
-        "app.routes.playlists.import_playlist_task", lambda *args: calls.append(args)
+        "app.routes.playlists.import_playlist_task", lambda *args, **kw: calls.append(args)
     )
     monkeypatch.setattr("app.routes.playlists.get_cached_curriculum", lambda key: None)
     return calls

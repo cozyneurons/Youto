@@ -1,5 +1,6 @@
-/* Pulls the Inter font via Google Fonts CDN */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
+/* Pulls the fonts declared in variables.css (Space Grotesk body, DM Mono labels) plus the Inter
+   fallback via Google Fonts CDN */
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 
 /* Tailwind directives — kept for any utility classes already in the codebase */
 @tailwind base;
@@ -183,6 +184,12 @@ input {
   box-shadow: var(--shadow-md);
 }
 
+/* Keyboard focus: the same purple ring the home page uses */
+.btn:focus-visible {
+  outline: 4px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+
 /* Active: button presses down-right; shadow shrinks */
 .btn:active:not(:disabled) {
   transform: translate(2px, 2px);
@@ -344,7 +351,11 @@ input {
 }
 
 .auth-footer a {
-  color: var(--accent-light);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
 .auth-divider {

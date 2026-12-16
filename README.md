@@ -8,6 +8,8 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 - **Interactive Timestamps**: Type a timestamp (e.g. `01:23`) in your notes, and it automatically becomes a clickable button that jumps the video to that exact moment—even if it's styled or highlighted!
 - **AI Video Summaries & Course Phasing**: Uses Google Gemini (`gemini-3.5-flash-lite` with automatic fallback models) to summarize lessons from transcripts (or video metadata/title when transcripts are unavailable), plus Groq (`llama-3.1-8b-instant`) for grouping playlists into logical modules.
 - **Google OAuth Authentication**: Seamless, one-click sign-in and auto-signup using Google OAuth, integrated directly into the frontend and verified securely on the backend via Google's `userinfo` endpoint.
+- **Email & Password Accounts**: Sign up with email and password; the account works once the email is verified, with password reset by email. A Google sign-in for an unverified email takes the account over and discards its password.
+- **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary and one course recommendation per guest. Guest accounts are deleted after 24 hours.
 - **Robust Transcript & Metadata Fetching**: Uses `youtube-transcript-api` and `yt-dlp` (with optional `YOUTUBE_COOKIES_PATH` support), backed by YouTube Data API v3 metadata fallback.
 - **Curvy Path UI**: Visualize your course progress along a beautifully animated, winding SVG path. The dotted line dynamically turns green up to your currently active video!
 - **Course Discovery**: Find new courses with sentiment analysis backed by historical Reddit data (Arctic Shift / PullPush).
@@ -169,7 +171,11 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `GOOGLE_CLIENT_ID` | Client ID for Google OAuth login verification | *(required for Google OAuth)* |
 | `ALLOWED_ORIGINS` | CORS origins, as a JSON array or comma-separated list | `https://youto.app`, `https://www.youto.app`, `http://localhost:5173`, `http://localhost:3000` |
 | `CORS_ORIGIN_REGEX` | Extra origins by regex (empty disables) | this project's Vercel previews: `^https://youto-[a-z0-9-]+-cozyneurons-projects\.vercel\.app$` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL` | Outgoing email (welcome, course completed, overdue). Empty host disables sending | *(empty)* / `587` / … / `noreply@youto.app` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL` | Outgoing email (email verification, password reset, welcome, course completed, overdue). Empty host disables sending. With `APP_ENV` `development` or `test`, verify/reset links are also logged at INFO so you can test without SMTP | *(empty)* / `587` / … / `noreply@youto.app` |
+| `FRONTEND_URL` | Public web app URL used for links in emails (`/verify-email`, `/reset-password`, `/login`). Production: `https://youto.app` | `http://localhost:5173` |
+| `GUEST_DAILY_CAP` | Max guest demo accounts created per UTC day (all visitors). Counted in Redis; without Redis, guest creation answers 503 | `50` |
+| `GUEST_TTL_HOURS` | Guests and all their data are deleted this many hours after creation (by the `retry-extractions` cron, every 6 h) | `24` |
+| `GUEST_MAX_PLAYLIST_VIDEOS` | Videos kept from a guest's playlist import (each video may cost a Gemini call) | `15` |
 | `LOG_FORMAT` | `json` for structured logs, anything else for text | `text` |
 | `LOG_LEVEL` | Python log level | `INFO` |
 

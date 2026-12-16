@@ -12,8 +12,15 @@ interface AuthState {
   error: string | null;
 
   login: (email: string, password: string) => Promise<void>;
+  /** Registers an unverified account; nobody is signed in until the email link is opened. */
   signup: (email: string, password: string, name?: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
+  /** Signs in as a fresh demo (guest) account. */
+  startDemo: () => Promise<void>;
+  /** Confirms the email link and signs the user in. */
+  verifyEmail: (token: string) => Promise<void>;
+  /** Sets a new password from the email link and signs the user in. */
+  resetPassword: (token: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (user: User) => void;
   hydrate: () => void;
@@ -55,9 +62,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   signup: async (email, password, name) => {
-    set({ isLoading: true });
+    set({ isLoading: true, error: null });
     try {
-      persistSession(set, await authService.signup(email, password, name));
+      await authService.signup(email, password, name);
     } catch (err: any) {
       set({ error: getErrorMessage(err, "Signup failed") });
       throw err;
@@ -73,6 +80,33 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch (err: any) {
       set({ error: getErrorMessage(err, "Google Login failed") });
       throw err;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  startDemo: async () => {
+    set({ isLoading: true });
+    try {
+      persistSession(set, await authService.startGuest());
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  verifyEmail: async (token) => {
+    set({ isLoading: true });
+    try {
+      persistSession(set, await authService.verifyEmail(token));
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  resetPassword: async (token, password) => {
+    set({ isLoading: true });
+    try {
+      persistSession(set, await authService.resetPassword(token, password));
     } finally {
       set({ isLoading: false });
     }

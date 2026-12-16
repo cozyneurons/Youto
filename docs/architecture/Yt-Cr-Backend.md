@@ -60,9 +60,15 @@ backend/
 │   ├── routes/                      # API endpoints
 │   │   ├── __init__.py
 │   │   ├── auth.py                  # /api/auth/*
-│   │   │   ├── POST /signup
-│   │   │   ├── POST /login
+│   │   │   ├── POST /signup             # 202, emails a verification link
+│   │   │   ├── POST /login              # 403 email_not_verified until verified
+│   │   │   ├── POST /verify-email       # logs in
+│   │   │   ├── POST /resend-verification
+│   │   │   ├── POST /forgot-password
+│   │   │   ├── POST /reset-password     # logs in
 │   │   │   ├── POST /google-oauth
+│   │   │   ├── POST /guest              # 201, guest demo account
+│   │   │   ├── POST /refresh
 │   │   │   ├── POST /logout
 │   │   │   └── GET /me
 │   │   │
@@ -335,26 +341,41 @@ Receives course_id → Redirect to /course/123
 ## 🔐 Authentication Flow
 
 ```text
-Signup:
-1. User enters email + password
-2. Frontend: POST /api/auth/signup
-3. Backend:
-   - Validate email format
-   - Hash password (bcrypt)
-   - Create user in PostgreSQL
-   - Create user_stats record
-   - Return JWT token + refresh token
-4. Frontend: Store JWT in localStorage + Zustand
-5. All future requests include JWT header
+Signup (email + password):
+1. POST /api/auth/signup -> always 202 "Check your email" (no tokens, no enumeration)
+   - new email: create user (email_verified=false) + user_stats, email a verify link
+   - unverified email: replace the password, email a new link (old links die)
+   - verified email: change nothing, email "you already have an account"
+2. User opens ${FRONTEND_URL}/verify-email?token=... -> POST /api/auth/verify-email
+   -> email_verified=true, returns JWT + refresh token (logged in)
+
+Account-link tokens (email_verify 24 h, password_reset 30 min) carry their own
+`type` and `pwh` = first 16 hex of sha256(password_hash). Changing the password
+invalidates them, so reset links are single-use.
 
 Login:
 1. POST /api/auth/login
 2. Backend:
-   - Find user by email
-   - Compare password hash
-   - Generate JWT token (expires in 1h)
-   - Generate refresh token (expires in 30d)
+   - Find user by email, compare password hash (one bcrypt check either way)
+   - 403 {"code": "email_not_verified"} if the email isn't verified yet
+   - Generate JWT token (expires in 1h) and refresh token (expires in 30d)
 3. Frontend: Store tokens
+
+Password reset:
+POST /forgot-password (always 202) -> email ${FRONTEND_URL}/reset-password?token=...
+-> POST /reset-password {token, password} -> new hash, email_verified=true, logged in
+
+Google sign-in:
+- New email: verified account. Existing verified account: log in.
+- Existing UNVERIFIED account: mark verified and replace the password with a random
+  one, so a password set by someone who pre-registered the email stops working.
+
+Guest demo:
+POST /api/auth/guest -> 201 tokens for a fresh guest (global GUEST_DAILY_CAP per
+UTC day in Redis; 429 guest_cap, 503 without Redis). One playlist import (max
+GUEST_MAX_PLAYLIST_VIDEOS videos), one AI summary and one uncached recommendation,
+then 403 {"code": "guest_limit", "feature": ...}. Failed work is refunded. Guests
+are deleted with all their data after GUEST_TTL_HOURS by /api/cron/retry-extractions.
 
 Protected Routes:
 - Middleware checks JWT validity

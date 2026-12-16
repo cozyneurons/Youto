@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import Navbar from "../components/common/Navbar";
 import { Link } from "react-router-dom";
+import { useStartDemo } from "../hooks/useDemo";
+import { useAuthStore } from "../store/authStore";
 
 /* ── data ──────────────────────────────────────────────────────────────────── */
 interface Incident {
@@ -116,6 +118,10 @@ export default function HomePage() {
   const [selectedId, setSelectedId] = useState(1);
   const [filter, setFilter] = useState<Filter>("all");
   const [dreamMode, setDreamMode] = useState(true);
+  const demo = useStartDemo();
+  // The demo is for visitors (and guests coming back to it), not for signed-in members.
+  const showDemo = useAuthStore((s) => !s.isAuthenticated || !!s.user?.is_guest);
+  const isGuest = useAuthStore((s) => s.isAuthenticated && !!s.user?.is_guest);
 
   const auditTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -281,6 +287,20 @@ export default function HomePage() {
                 <Link to="/discover" className="hp2-btn-primary">
                   Discover Courses
                 </Link>
+                {showDemo && (
+                  <button
+                    type="button"
+                    className="hp2-btn-primary !bg-neo-blue !font-bold"
+                    onClick={demo.start}
+                    disabled={demo.isStarting}
+                  >
+                    {demo.isStarting
+                      ? "Starting demo…"
+                      : isGuest
+                        ? "Continue the demo"
+                        : "Try the demo"}
+                  </button>
+                )}
                 <button
                   className="hp2-btn-secondary"
                   onClick={handleDream}
@@ -290,6 +310,19 @@ export default function HomePage() {
                   Doomscroll Mode: {dreamMode ? "ON" : "OFF"}
                 </button>
               </div>
+              {demo.error && (
+                <p
+                  role="alert"
+                  className="mt-5 max-w-[560px] rounded-xl border-3 border-neo-ink bg-neo-pink px-4 py-2.5 text-sm font-semibold"
+                >
+                  {demo.error}
+                </p>
+              )}
+              {showDemo && !isGuest && !demo.error && (
+                <p className="mt-4 font-mono text-xs uppercase tracking-[0.08em] text-neo-ink/70">
+                  Demo: no sign-up, 1 import, 1 AI summary, 1 recommendation
+                </p>
+              )}
             </div>
 
             <div className="hp2-hero-symbol" aria-hidden="true">

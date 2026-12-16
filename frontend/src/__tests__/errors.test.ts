@@ -1,6 +1,6 @@
 import { AxiosError, type AxiosResponse } from "axios";
 import { describe, expect, it } from "vitest";
-import { getErrorMessage } from "../utils/errors";
+import { getErrorCode, getErrorMessage } from "../utils/errors";
 
 const apiError = (data: unknown) =>
   new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, null, {
@@ -34,5 +34,28 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage(apiError({ detail: { code: 1 } }), "fallback")).toBe("fallback");
     expect(getErrorMessage(new Error("boom"), "fallback")).toBe("fallback");
     expect(getErrorMessage(undefined, "fallback")).toBe("fallback");
+  });
+
+  it("reads the message of a structured { code, message } detail", () => {
+    const err = apiError({
+      detail: { code: "email_not_verified", message: "Please verify your email first." },
+    });
+
+    expect(getErrorMessage(err, "fallback")).toBe("Please verify your email first.");
+    expect(getErrorMessage(apiError({ detail: { code: "x", message: " " } }), "fallback")).toBe(
+      "fallback"
+    );
+  });
+});
+
+describe("getErrorCode", () => {
+  it("returns the code of a structured detail and nothing otherwise", () => {
+    expect(getErrorCode(apiError({ detail: { code: "guest_cap", message: "busy" } }))).toBe(
+      "guest_cap"
+    );
+    expect(getErrorCode(apiError({ detail: "Invalid credentials" }))).toBeUndefined();
+    expect(getErrorCode(apiError({ detail: [{ msg: "bad" }] }))).toBeUndefined();
+    expect(getErrorCode(apiError({ detail: { code: 3 } }))).toBeUndefined();
+    expect(getErrorCode(new Error("boom"))).toBeUndefined();
   });
 });

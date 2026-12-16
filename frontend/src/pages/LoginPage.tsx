@@ -1,13 +1,18 @@
-import Navbar from "../components/common/Navbar";
-import GoogleAuth from "../components/auth/GoogleAuth";
+import { useEndDemoOnArrival } from "../hooks/useDemo";
+import AuthCard from "../components/auth/AuthCard";
+import DemoCallout from "../components/auth/DemoCallout";
+import LoginForm from "../components/auth/LoginForm";
 
 export default function LoginPage() {
+  useEndDemoOnArrival();
   return (
-    <div className="page auth-page">
-      <Navbar />
-      <main className="auth-container">
-        <GoogleAuth />
-      </main>
-    </div>
+    <AuthCard
+      eyebrow="Welcome back"
+      title="Log in to Youto"
+      subtitle="Pick up your courses where you left off."
+      after={<DemoCallout />}
+    >
+      <LoginForm />
+    </AuthCard>
   );
 }

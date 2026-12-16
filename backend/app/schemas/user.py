@@ -10,6 +10,23 @@ class UserCreate(BaseModel):
     name: str | None = Field(None, max_length=100)
 
 
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=2048)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=2048)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
@@ -27,6 +44,7 @@ class UserResponse(BaseModel):
     name: str | None = None
     avatar_url: str | None = None
     created_at: datetime | None = None
+    is_guest: bool = False
 
 
 class TokenResponse(BaseModel):

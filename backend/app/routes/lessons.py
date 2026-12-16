@@ -57,4 +57,4 @@ def generate_lesson_summary(
     """
     lesson = get_accessible_lesson(db, lesson_id, current_user)
     rate_limit.enforce(rate_limit.GENERATE_SUMMARY, str(current_user.id))
-    return {"summary": summary_service.generate_lesson_summary(db, lesson)}
+    return {"summary": summary_service.generate_summary_for_user(db, lesson, current_user)}

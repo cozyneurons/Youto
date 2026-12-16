@@ -143,7 +143,7 @@ def test_import_task_releases_connection(
     db_session.add(course)
     db_session.commit()
 
-    def playlist(url):
+    def playlist(url, max_videos=None):
         _assert_released(sessions)
         return {
             "title": "P",
@@ -184,7 +184,7 @@ def test_import_task_handles_course_deleted_during_fetch(
     db_session.commit()
     course_id = course.id
 
-    def playlist(url):
+    def playlist(url, max_videos=None):
         other = TestingSessionLocal()
         other.query(Course).filter(Course.id == course_id).delete()
         other.commit()
@@ -275,3 +275,49 @@ def test_extract_task_marks_retry_on_failure(
     row = db_session.get(Lesson, lesson_id)
     assert row.extraction_status == "pending_retry"
     assert row.extraction_attempts == 1
+
+
+def _make_guest(db_session, user):
+    user.is_guest = True
+    db_session.commit()
+
+
+def test_guest_summary_releases_connection_after_spending_quota(
+    recording_client, sessions, db_session, test_user, monkeypatch
+):
+    _make_guest(db_session, test_user)
+    lesson_id = _lesson(
+        db_session, test_user, video_url="https://www.youtube.com/watch?v=abc123def45"
+    )
+
+    def captions(video_id):
+        _assert_released(sessions)
+        return "a fetched transcript that is comfortably longer than fifty characters"
+
+    def summarize(**kwargs):
+        _assert_released(sessions)
+        return "the summary"
+
+    monkeypatch.setattr("app.services.youtube_service.get_captions", captions)
+    monkeypatch.setattr("app.services.llm_service.generate_summary", summarize)
+
+    assert recording_client.post(f"/api/lessons/{lesson_id}/generate-summary").status_code == 200
+    db_session.expire_all()
+    assert test_user.guest_summaries_used == 1
+
+
+def test_guest_recommendations_release_connection_after_spending_quota(
+    recording_client, sessions, db_session, test_user, monkeypatch
+):
+    _make_guest(db_session, test_user)
+    monkeypatch.setattr("app.routes.recommendations.get_cached_curriculum", lambda key: None)
+    monkeypatch.setattr("app.routes.recommendations.cache_curriculum", lambda *a, **k: None)
+
+    def recommend(topic, level):
+        _assert_released(sessions)
+        return {"playlist": topic}
+
+    monkeypatch.setattr("app.routes.recommendations.get_recommendation", recommend)
+    assert recording_client.get("/api/recommendations/?topic=python").status_code == 200
+    db_session.expire_all()
+    assert test_user.guest_recommendations_used == 1

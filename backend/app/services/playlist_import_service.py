@@ -35,18 +35,24 @@ def _phase_map(phases: object, video_count: int) -> dict:
     return phase_map
 
 
-def import_playlist_into_course(db: Session, course: Course, url: str) -> List[Tuple[str, int]]:
+def import_playlist_into_course(
+    db: Session, course: Course, url: str, max_videos: int | None = None
+) -> List[Tuple[str, int]]:
     """Fill ``course`` with the playlist's lessons and mark it ready.
+
+    ``max_videos`` keeps only the first N videos (guest imports).
 
     Returns ``(video_id, lesson_id)`` pairs for transcript extraction.
     Raises ``PlaylistImportError`` if yt-dlp fails or the playlist is empty.
     """
     try:
-        playlist_data = youtube_service.extract_playlist_info(url)
+        playlist_data = youtube_service.extract_playlist_info(url, max_videos=max_videos)
     except Exception as exc:
         raise PlaylistImportError(f"yt-dlp extraction failed: {exc}") from exc
 
     videos = playlist_data.get("videos", [])
+    if max_videos is not None:
+        videos = videos[:max_videos]
     if not videos:
         raise PlaylistImportError("No videos found in the playlist")
 

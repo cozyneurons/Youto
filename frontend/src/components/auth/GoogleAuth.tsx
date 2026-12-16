@@ -1,8 +1,14 @@
 import { useGoogleLogin } from "@react-oauth/google";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
+import { getErrorMessage } from "../../utils/errors";
 
-export default function GoogleAuth() {
+interface Props {
+  /** Shows the reason when Google sign-in fails. */
+  onError: (message: string) => void;
+}
+
+export default function GoogleAuth({ onError }: Props) {
   const navigate = useNavigate();
   const { loginWithGoogle, isLoading } = useAuthStore();
 
@@ -14,25 +20,22 @@ export default function GoogleAuth() {
       try {
         await loginWithGoogle(tokenResponse.access_token);
         navigate(from, { replace: true });
-      } catch {
-        // Error is handled in the store
+      } catch (err) {
+        onError(getErrorMessage(err, "Google sign-in failed. Please try again."));
       }
     },
-    onError: () => {
-      // Could handle error state locally if needed
-    },
+    onError: () => onError("Google sign-in was cancelled or failed. Please try again."),
   });
 
   return (
     <button
       id="google-auth-btn"
       type="button"
-      className="btn btn-secondary w-full"
+      className="btn btn-lg w-full"
       onClick={() => handleGoogleLogin()}
       disabled={isLoading}
-      style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
         <path
           fill="#4285F4"
           d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
