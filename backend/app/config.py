@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     SMTP_USERNAME: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM_EMAIL: str = "noreply@youto.app"
+    # Public web app URL, used for links in emails (verify email, reset password).
+    FRONTEND_URL: str = "http://localhost:5173"
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
