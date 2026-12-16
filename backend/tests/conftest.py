@@ -136,10 +136,15 @@ def outbox(monkeypatch):
     return sent
 
 
-@pytest.fixture()
-def memory_rate_limit(monkeypatch):
-    """Per-test in-memory rate-limit counters, so a real Redis (as in CI) can't leak
-    counts between tests."""
+@pytest.fixture(autouse=True)
+def memory_rate_limit(request, monkeypatch):
+    """Per-test in-memory rate-limit counters, so a real Redis (as in CI, or a local
+    Redis reused across runs) can't leak counts between tests or test runs.
+
+    Tests of the Redis-backed counter itself opt out with ``@pytest.mark.real_rate_limit``.
+    """
+    if request.node.get_closest_marker("real_rate_limit"):
+        return None
     from collections import Counter
 
     from app.services import rate_limit

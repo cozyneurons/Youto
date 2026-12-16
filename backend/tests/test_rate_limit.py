@@ -144,6 +144,7 @@ class _FakeRedis:
         return _FakePipeline(self.store)
 
 
+@pytest.mark.real_rate_limit
 def test_incr_window_uses_redis_pipeline(monkeypatch):
     fake = _FakeRedis()
     monkeypatch.setattr("app.services.redis_service.get_client", lambda: fake)
@@ -151,6 +152,7 @@ def test_incr_window_uses_redis_pipeline(monkeypatch):
     assert rate_limit._incr_window("k", 60) == 2
 
 
+@pytest.mark.real_rate_limit
 def test_incr_window_fails_open_on_redis_error(monkeypatch):
     class Broken:
         def pipeline(self):
