@@ -1,7 +1,7 @@
 """Guest demo accounts: creation under a daily cap, per-feature quotas, and cleanup.
 
 A guest gets every feature, but the expensive ones (playlist import, AI summary,
-course recommendation) only once each. Guests and all their data are deleted
+course recommendation, AI quiz) only once each. Guests and all their data are deleted
 ``GUEST_TTL_HOURS`` after creation by the retry-extractions cron.
 """
 
@@ -33,11 +33,13 @@ _QUOTA_COLUMNS = {
     "import": User.guest_imports_used,
     "summary": User.guest_summaries_used,
     "recommendation": User.guest_recommendations_used,
+    "quiz": User.guest_quizzes_used,
 }
 _FEATURE_NAMES = {
     "import": "playlist import",
     "summary": "AI summary",
     "recommendation": "course recommendation",
+    "quiz": "AI quiz",
 }
 
 GUEST_CAP_DETAIL = {

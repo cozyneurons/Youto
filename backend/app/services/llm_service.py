@@ -81,16 +81,33 @@ def generate_summary(
         return ""
 
 
-def call_gemini(prompt: str) -> str:
-    """Internal wrapper around the Gemini generative model API with model fallback."""
+class GeminiQuotaError(RuntimeError):
+    """Every Gemini model refused the call with 429 (the free-tier quota is used up)."""
+
+
+def is_gemini_ready() -> bool:
+    return _gemini_ready
+
+
+def call_gemini(prompt: str, generation_config: dict | None = None) -> str:
+    """Internal wrapper around the Gemini generative model API with model fallback.
+
+    Each model has its own free-tier quota, so a 429 on one model moves on to the
+    next. Raises ``GeminiQuotaError`` when every model answered 429.
+    """
     import google.generativeai as genai  # noqa: F811
+    from google.api_core.exceptions import ResourceExhausted
 
     candidate_models = list(settings.GEMINI_MODELS)
     last_err = None
+    quota_failures = 0
     for model_name in candidate_models:
         try:
             model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt)
+            if generation_config is None:
+                response = model.generate_content(prompt)
+            else:
+                response = model.generate_content(prompt, generation_config=generation_config)
             try:
                 text = response.text.strip()
             except ValueError as ve:
@@ -109,10 +126,16 @@ def call_gemini(prompt: str) -> str:
                 last_err = RuntimeError(f"Empty response from {model_name}")
                 continue
             return text
+        except ResourceExhausted as exc:
+            quota_failures += 1
+            last_err = exc
+            logger.warning("Gemini model %s is rate limited: %s. Trying next...", model_name, exc)
         except Exception as exc:
             last_err = exc
             logger.warning("Gemini model %s failed: %s. Trying next...", model_name, exc)
 
+    if candidate_models and quota_failures == len(candidate_models):
+        raise GeminiQuotaError("All Gemini models are rate limited") from last_err
     raise last_err or RuntimeError("No Gemini models succeeded")
 
 
