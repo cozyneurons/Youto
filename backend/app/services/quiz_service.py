@@ -45,7 +45,8 @@ QUIZ_PROMPT = (
     "- Vary which position holds the correct answer.\n"
     "- answer_index is the 0-based index of the correct option.\n"
     "- explanation is one short sentence saying why the correct answer is right.\n"
-    "- Write in the same language as the transcript.\n"
+    "- Write everything (questions, options, explanations) in English, even when the "
+    "transcript is in another language: translate the ideas, don't copy non-English text.\n"
     "Return only JSON in this shape:\n"
     '{{"questions": [{{"question": "...", "options": ["...", "...", "...", "..."], '
     '"answer_index": 0, "explanation": "..."}}]}}\n\n'
