@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { useAgentStore } from "../../store/agentStore";
 import { useUIStore } from "../../store/uiStore";
 import { ls } from "../../utils/localStorage";
 import { hasSeenTour, markTourSeen } from "../../utils/tourStorage";
@@ -76,8 +77,8 @@ function cardPosition(box: Box, cardHeight: number, vw: number, vh: number) {
 
 /**
  * Guided tour of the home page. The page is dimmed and blurred except for one element,
- * which gets a dotted outline and a pointer; a tip card says "Step N/M" with Back, Next
- * and Skip. A first-time, signed-out visitor is asked once whether they want it (the
+ * which gets a dotted outline, and the AI mascot flies over to sit beside it; a tip card says
+ * "Step N/M" with Back, Next and Skip. A first-time, signed-out visitor is asked once whether they want it (the
  * question is remembered in localStorage, so a refresh doesn't ask again); anyone can
  * replay it from the navbar's Tour button.
  */
@@ -87,6 +88,7 @@ export default function GuidedTour() {
   const closeTour = useUIStore((s) => s.closeTour);
 
   const [offerOpen, setOfferOpen] = useState(false);
+  const [offerEl, setOfferEl] = useState<HTMLElement | null>(null);
   const [steps, setSteps] = useState<ResolvedStep[]>([]);
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
@@ -112,13 +114,30 @@ export default function GuidedTour() {
     startTour();
   };
 
-  const finish = useCallback(() => {
-    markTourSeen();
-    closeTour();
-  }, [closeTour]);
+  /** Ends the tour; `completed` (Finish rather than Skip) makes the mascot cheer first. */
+  const finish = useCallback(
+    (completed = false) => {
+      markTourSeen();
+      closeTour();
+      useAgentStore.getState().endGuide(completed);
+    },
+    [closeTour]
+  );
 
   // Leaving the page (e.g. browser back) ends the tour so it doesn't reopen on return.
-  useEffect(() => () => closeTour(), [closeTour]);
+  useEffect(
+    () => () => {
+      closeTour();
+      useAgentStore.getState().endGuide(false);
+    },
+    [closeTour]
+  );
+
+  // The mascot greets a first-time visitor beside the offer, and goes home if they say no.
+  useEffect(() => {
+    if (offerOpen && offerEl) useAgentStore.getState().guide(offerEl, "wave");
+    else if (!offerOpen && !isOpen) useAgentStore.getState().endGuide(false);
+  }, [offerOpen, offerEl, isOpen]);
 
   // Opening: find the steps that are on screen right now.
   useEffect(() => {
@@ -137,6 +156,11 @@ export default function GuidedTour() {
   }, [isOpen, finish]);
 
   const step = isOpen ? steps[index] : undefined;
+
+  // The mascot replaces a pointer: it flies to each step's element and looks at it.
+  useEffect(() => {
+    if (step) useAgentStore.getState().guide(step.el);
+  }, [step]);
 
   // Bring the step's element into view and follow it while the page scrolls or resizes.
   useEffect(() => {
@@ -175,7 +199,7 @@ export default function GuidedTour() {
 
   const last = index === steps.length - 1;
   const next = useCallback(() => {
-    if (last) finish();
+    if (last) finish(true);
     else setIndex((i) => i + 1);
   }, [last, finish]);
   const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), []);
@@ -225,7 +249,10 @@ export default function GuidedTour() {
         className="fixed inset-0 z-[300] flex items-center justify-center bg-neo-ink/55 p-4 backdrop-blur-[3px]"
       >
         <Modal className="w-full max-w-[420px] outline-none">
-          <Dialog className="relative rounded-[22px] border-3 border-neo-ink bg-neo-surface p-7 text-neo-ink shadow-neo-lg outline-none">
+          <Dialog
+            ref={setOfferEl}
+            className="relative rounded-[22px] border-3 border-neo-ink bg-neo-surface p-7 text-neo-ink shadow-neo-lg outline-none"
+          >
             <span
               aria-hidden="true"
               className="absolute -right-3 -top-4 rotate-6 rounded-full border-3 border-neo-ink bg-neo-yellow px-3 py-1 font-mono text-[0.7rem] font-medium uppercase tracking-[0.08em] shadow-neo"
@@ -239,8 +266,8 @@ export default function GuidedTour() {
               Want a quick tour of Youto?
             </Heading>
             <p className="mt-3 text-[0.95rem] leading-relaxed text-neo-ink/80">
-              We'll point out the {TOUR_STEPS.length} things worth knowing, one at a time. You can
-              replay it later from the Tour button.
+              I'm Youto's AI helper. I'll show you the {TOUR_STEPS.length} things worth knowing, one
+              at a time. You can replay it later from the Tour button.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <button type="button" className="btn btn-primary flex-1" onClick={acceptOffer}>
@@ -259,9 +286,6 @@ export default function GuidedTour() {
   const { vw, vh } = viewport;
   const isMobile = vw < MOBILE_BREAKPOINT;
   const card = cardPosition(box, cardHeight, vw, vh);
-  // The pointer sits at the outline's lower right corner, tip towards the element.
-  const pointerLeft = Math.min(Math.max(box.left + box.width - 18, 4), vw - 40);
-  const pointerTop = Math.min(Math.max(box.top + box.height - 14, 4), vh - 44);
   const titleId = "guided-tour-title";
   const bodyId = "guided-tour-body";
 
@@ -280,20 +304,6 @@ export default function GuidedTour() {
         className="pointer-events-none fixed z-[301] rounded-xl border-[3px] border-dashed border-neo-yellow shadow-[0_0_0_3px_#171717] transition-all duration-300 motion-reduce:transition-none"
         style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
       />
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none fixed z-[302] h-9 w-9 drop-shadow-[2px_2px_0_#171717] motion-safe:animate-bounce"
-        style={{ top: pointerTop, left: pointerLeft }}
-        viewBox="0 0 24 24"
-      >
-        <path
-          d="M4 2.5 L4 19 L8.6 14.9 L11.6 21.5 L14.6 20.1 L11.7 13.6 L18 13.3 Z"
-          fill="#ffd84d"
-          stroke="#171717"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      </svg>
 
       <div
         ref={cardRef}
@@ -331,7 +341,7 @@ export default function GuidedTour() {
           <button
             type="button"
             className="rounded-md px-1 text-sm font-semibold underline decoration-2 underline-offset-[3px] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-neo-purple"
-            onClick={finish}
+            onClick={() => finish()}
           >
             Skip tour
           </button>

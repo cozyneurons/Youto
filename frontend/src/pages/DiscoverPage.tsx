@@ -4,6 +4,7 @@ import Navbar from "../components/common/Navbar";
 import { recommendationService, type Recommendation } from "../services/recommendationService";
 import { uploadService } from "../services/uploadService";
 import { getErrorMessage } from "../utils/errors";
+import { withAgent } from "../store/agentStore";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
@@ -53,7 +54,17 @@ export default function DiscoverPage() {
     setError("");
     setRecommendation(null);
     try {
-      const rec = await recommendationService.getRecommendation(topic.trim(), level);
+      const form = e.currentTarget as HTMLFormElement;
+      const spot = form.querySelector<HTMLElement>('button[type="submit"]') ?? form;
+      const rec = await withAgent(
+        spot,
+        {
+          working: "Searching YouTube for you…",
+          done: "Found a good one!",
+          failed: "I couldn't find one this time.",
+        },
+        () => recommendationService.getRecommendation(topic.trim(), level)
+      );
       setRecommendation(rec);
     } catch (err: any) {
       setError(getErrorMessage(err, "Could not fetch a recommendation. Please try again."));

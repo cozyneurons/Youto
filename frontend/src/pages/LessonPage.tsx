@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import VideoPlayer from "../components/video/VideoPlayer";
@@ -9,6 +9,7 @@ import { courseService } from "../services/courseService";
 import { useProgress } from "../hooks/useProgress";
 import type { Lesson, Course } from "../types";
 import { formatDuration } from "../utils/formatters";
+import { useAgentActions } from "../hooks/useAgentActions";
 
 function LinkifiedText({ text }: { text: string }) {
   if (!text) return null;
@@ -54,6 +55,24 @@ export default function LessonPage() {
   // Load the user's progress so "Mark complete" and the playlist ticks survive a reload.
   const { markComplete, completedLessons } = useProgress(Number(courseId));
   const isCompleted = lesson ? !!completedLessons[lesson.id] : false;
+  const [summaryRequested, setSummaryRequested] = useState(false);
+  const clearSummaryRequest = useCallback(() => setSummaryRequested(false), []);
+
+  // The AI mascot's speech bubble offers the summary for the open video.
+  useAgentActions(
+    lesson
+      ? [
+          {
+            id: "lesson-summary",
+            label: "Summarise this video",
+            run: () => {
+              setActiveTab("notes");
+              setSummaryRequested(true);
+            },
+          },
+        ]
+      : []
+  );
 
   useEffect(() => {
     let isActive = true;
@@ -226,7 +245,12 @@ export default function LessonPage() {
 
             {activeTab === "notes" && (
               <div className="lesson-notes-container">
-                <NotesPanel lessonId={lesson.id} summary={lesson.summary} />
+                <NotesPanel
+                  lessonId={lesson.id}
+                  summary={lesson.summary}
+                  summaryRequested={summaryRequested}
+                  onSummaryRequestDone={clearSummaryRequest}
+                />
               </div>
             )}
           </div>

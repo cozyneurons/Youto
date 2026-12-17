@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NotesPanel from "../components/video/NotesPanel";
 import { notesService } from "../services/notesService";
+import { courseService } from "../services/courseService";
+import { useAgentStore } from "../store/agentStore";
 import { NOTES_AUTOSAVE_DELAY_MS } from "../utils/constants";
 
 // TipTap is not under test here: a textarea stands in for the editor.
@@ -84,6 +86,42 @@ describe("NotesPanel", () => {
     expect(save).toHaveBeenCalledWith(4, "unsaved edit");
     await act(() => vi.advanceTimersByTimeAsync(NOTES_AUTOSAVE_DELAY_MS * 2));
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the AI mascot to the Generate button while it writes the summary", async () => {
+    vi.spyOn(notesService, "getNotes").mockResolvedValue("");
+    let finish: (v: { summary: string }) => void = () => {};
+    vi.spyOn(courseService, "generateSummary").mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<NotesPanel lessonId={3} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Summary" }));
+    const button = screen.getByRole("button", { name: "Generate AI Summary" });
+    fireEvent.click(button);
+
+    // Compare the element by identity: a deep match would walk React's internals.
+    expect(useAgentStore.getState().target).toBe(button);
+    expect(useAgentStore.getState().mood).toBe("thinking");
+    await act(async () => finish({ summary: "The gist." }));
+    expect(screen.getByText("The gist.")).toBeInTheDocument();
+    expect(useAgentStore.getState().mood).toBe("happy");
+  });
+
+  it("opens the summary and writes it once when the mascot is asked to", async () => {
+    vi.spyOn(notesService, "getNotes").mockResolvedValue("");
+    const generate = vi
+      .spyOn(courseService, "generateSummary")
+      .mockResolvedValue({ summary: "Written by AI." });
+    const done = vi.fn();
+    render(<NotesPanel lessonId={4} summaryRequested onSummaryRequestDone={done} />);
+    await flush();
+
+    expect(done).toHaveBeenCalled();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Written by AI.")).toBeInTheDocument();
   });
 
   it("waits for a flushed save before loading the notes again", async () => {
