@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useUIStore } from "../../store/uiStore";
+import { hasSeenTour, markTourSeen } from "../../utils/tourStorage";
+import { TOUR_STEPS, type TourStep } from "./tourSteps";
+
+/** Space between the highlighted element and its dotted outline, in px. */
+const PAD = 8;
+/** Gap between the outline and the tip card, and the card's margin from the screen edge. */
+const GAP = 16;
+const CARD_WIDTH = 360;
+/** Below this width the tip card sits at the bottom of the screen. */
+const MOBILE_BREAKPOINT = 640;
+/** Wait for the page to settle before starting on a first visit. */
+const AUTO_START_DELAY_MS = 700;
+
+interface Box {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+interface ResolvedStep extends TourStep {
+  el: HTMLElement;
+}
+
+function findTarget(target: string): HTMLElement | null {
+  const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 || r.height > 0 ? el : null;
+}
+
+function resolveSteps(): ResolvedStep[] {
+  return TOUR_STEPS.flatMap((step) => {
+    const el = findTarget(step.target);
+    return el ? [{ ...step, el }] : [];
+  });
+}
+
+function paddedBox(el: HTMLElement): Box {
+  const r = el.getBoundingClientRect();
+  return {
+    top: r.top - PAD,
+    left: r.left - PAD,
+    width: r.width + PAD * 2,
+    height: r.height + PAD * 2,
+  };
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
+}
+
+/** An even-odd clip path that covers the screen except for a hole over `box`. */
+function holeClipPath(box: Box, vw: number, vh: number): string {
+  const { top, left, width, height } = box;
+  return `path(evenodd, "M0 0 H${vw} V${vh} H0 Z M${left} ${top} h${width} v${height} h${-width} Z")`;
+}
+
+/** Where the tip card goes: under the highlight if it fits, else above, else pinned. */
+function cardPosition(box: Box, cardHeight: number, vw: number, vh: number) {
+  const width = Math.min(CARD_WIDTH, vw - GAP * 2);
+  const left = Math.min(Math.max(box.left, GAP), vw - width - GAP);
+  const below = box.top + box.height + GAP;
+  if (below + cardHeight <= vh - GAP) return { top: below, left, width };
+  const above = box.top - GAP - cardHeight;
+  if (above >= GAP) return { top: above, left, width };
+  return { top: Math.max(GAP, vh - cardHeight - GAP), left, width };
+}
+
+/**
+ * First-visit guided tour of the home page. The page is dimmed and blurred except for
+ * one element, which gets a dotted outline and a pointer; a tip card says "Step N/M"
+ * with Back, Next and Skip. It starts once per browser (localStorage) and the navbar's
+ * Tour button replays it.
+ */
+export default function GuidedTour() {
+  const isOpen = useUIStore((s) => s.tourOpen);
+  const startTour = useUIStore((s) => s.startTour);
+  const closeTour = useUIStore((s) => s.closeTour);
+
+  const [steps, setSteps] = useState<ResolvedStep[]>([]);
+  const [index, setIndex] = useState(0);
+  const [box, setBox] = useState<Box | null>(null);
+  const [viewport, setViewport] = useState({ vw: 0, vh: 0 });
+  const [cardHeight, setCardHeight] = useState(200);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  // First visit: start on our own, once.
+  useEffect(() => {
+    if (hasSeenTour()) return;
+    const id = window.setTimeout(startTour, AUTO_START_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, [startTour]);
+
+  const finish = useCallback(() => {
+    markTourSeen();
+    closeTour();
+  }, [closeTour]);
+
+  // Leaving the page (e.g. browser back) ends the tour so it doesn't reopen on return.
+  useEffect(() => () => closeTour(), [closeTour]);
+
+  // Opening: find the steps that are on screen right now.
+  useEffect(() => {
+    if (!isOpen) return;
+    const found = resolveSteps();
+    if (found.length === 0) {
+      finish();
+      return;
+    }
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    setSteps(found);
+    setIndex(0);
+    return () => {
+      returnFocusRef.current?.focus?.();
+    };
+  }, [isOpen, finish]);
+
+  const step = isOpen ? steps[index] : undefined;
+
+  // Bring the step's element into view and follow it while the page scrolls or resizes.
+  useEffect(() => {
+    if (!step) return;
+    step.el.scrollIntoView?.({
+      block: "center",
+      inline: "nearest",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        setBox(paddedBox(step.el));
+        setViewport({ vw: window.innerWidth, vh: window.innerHeight });
+      });
+    };
+    setBox(paddedBox(step.el));
+    setViewport({ vw: window.innerWidth, vh: window.innerHeight });
+    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
+    };
+  }, [step]);
+
+  useLayoutEffect(() => {
+    if (cardRef.current) setCardHeight(cardRef.current.offsetHeight || 200);
+  }, [step, viewport.vw]);
+
+  useEffect(() => {
+    if (step) nextRef.current?.focus();
+  }, [step]);
+
+  const last = index === steps.length - 1;
+  const next = useCallback(() => {
+    if (last) finish();
+    else setIndex((i) => i + 1);
+  }, [last, finish]);
+  const back = useCallback(() => setIndex((i) => Math.max(0, i - 1)), []);
+
+  // Keyboard: Esc skips, arrows move, Tab stays inside the tip card.
+  useEffect(() => {
+    if (!step) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finish();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        next();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        back();
+      } else if (e.key === "Tab" && cardRef.current) {
+        const items = Array.from(
+          cardRef.current.querySelectorAll<HTMLButtonElement>("button:not([disabled])")
+        );
+        if (items.length === 0) return;
+        const first = items[0];
+        const end = items[items.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || !cardRef.current.contains(active))) {
+          e.preventDefault();
+          end.focus();
+        } else if (!e.shiftKey && (active === end || !cardRef.current.contains(active))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [step, next, back, finish]);
+
+  if (!step || !box) return null;
+
+  const { vw, vh } = viewport;
+  const isMobile = vw < MOBILE_BREAKPOINT;
+  const card = cardPosition(box, cardHeight, vw, vh);
+  // The pointer sits at the outline's lower right corner, tip towards the element.
+  const pointerLeft = Math.min(Math.max(box.left + box.width - 18, 4), vw - 40);
+  const pointerTop = Math.min(Math.max(box.top + box.height - 14, 4), vh - 44);
+  const titleId = "guided-tour-title";
+  const bodyId = "guided-tour-body";
+
+  return createPortal(
+    <div className="guided-tour" data-testid="guided-tour">
+      {/* Catches clicks so the page can't be used (or left) mid-tour. */}
+      <div aria-hidden="true" className="fixed inset-0 z-[300]" />
+      {/* Dim + blur everything except the highlighted element. */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-[300] bg-neo-ink/55 backdrop-blur-[3px] transition-[clip-path] duration-300 motion-reduce:transition-none"
+        style={{ clipPath: holeClipPath(box, vw, vh) }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed z-[301] rounded-xl border-[3px] border-dashed border-neo-yellow shadow-[0_0_0_3px_#171717] transition-all duration-300 motion-reduce:transition-none"
+        style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+      />
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none fixed z-[302] h-9 w-9 drop-shadow-[2px_2px_0_#171717] motion-safe:animate-bounce"
+        style={{ top: pointerTop, left: pointerLeft }}
+        viewBox="0 0 24 24"
+      >
+        <path
+          d="M4 2.5 L4 19 L8.6 14.9 L11.6 21.5 L14.6 20.1 L11.7 13.6 L18 13.3 Z"
+          fill="#ffd84d"
+          stroke="#171717"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      </svg>
+
+      <div
+        ref={cardRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        className={`fixed z-[303] rounded-[22px] border-3 border-neo-ink bg-neo-surface p-5 text-neo-ink shadow-neo-md ${
+          isMobile ? "inset-x-3 bottom-3" : ""
+        }`}
+        style={isMobile ? undefined : { top: card.top, left: card.left, width: card.width }}
+      >
+        <p className="font-mono text-xs font-medium uppercase tracking-[0.08em]">
+          <span className="rounded-full border-2 border-neo-ink bg-neo-yellow px-2.5 py-0.5">
+            Step {index + 1}/{steps.length}
+          </span>
+        </p>
+        <h2 id={titleId} className="mt-3 text-xl font-bold leading-tight tracking-[-0.02em]">
+          {step.title}
+        </h2>
+        <p id={bodyId} className="mt-2 text-[0.95rem] leading-relaxed text-neo-ink/80">
+          {step.body}
+        </p>
+        <div className="mt-3 flex gap-1.5" aria-hidden="true">
+          {steps.map((s, i) => (
+            <span
+              key={s.target}
+              className={`h-2 rounded-full border-2 border-neo-ink ${
+                i === index ? "w-6 bg-neo-purple" : "w-2 bg-neo-surface"
+              }`}
+            />
+          ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            className="rounded-md px-1 text-sm font-semibold underline decoration-2 underline-offset-[3px] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-neo-purple"
+            onClick={finish}
+          >
+            Skip tour
+          </button>
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-sm" onClick={back} disabled={index === 0}>
+              Back
+            </button>
+            <button ref={nextRef} type="button" className="btn btn-primary btn-sm" onClick={next}>
+              {last ? "Finish" : "Next"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

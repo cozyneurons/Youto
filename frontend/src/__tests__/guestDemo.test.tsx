@@ -134,7 +134,7 @@ describe("GuestBanner", () => {
     renderWithRoutes(<GuestBanner />);
 
     expect(screen.getByText(/You're exploring the demo/)).toHaveTextContent(
-      "1 playlist import, 1 AI summary and 1 course recommendation are on us."
+      "1 playlist import (up to 15 videos), 1 AI summary, 1 AI quiz and 1 course recommendation are on us."
     );
     expect(screen.queryByText(/guest\.youto\.invalid/)).not.toBeInTheDocument();
   });
@@ -181,6 +181,7 @@ describe("SignupPromptModal", () => {
     ["import", "That was your free playlist import"],
     ["summary", "That was your free AI summary"],
     ["recommendation", "That was your free recommendation"],
+    ["quiz", "That was your free AI quiz"],
     [undefined, "You've reached the demo limit"],
   ])("shows the headline for feature %s", (feature, headline) => {
     renderWithRoutes(<SignupPromptModal />);

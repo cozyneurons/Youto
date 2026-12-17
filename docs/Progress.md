@@ -175,3 +175,9 @@
 
 ## 26. Quiz and Summaries Always in English (2026-12-17)
 - The quiz prompt used to ask Gemini to write in the transcript's language, and the summary prompts didn't say. Both now tell Gemini to write in English, translating ideas from non-English videos. Quizzes and summaries saved before this keep their language; "New quiz" rewrites a quiz.
+
+## 27. First-Visit Guided Tour, Guest Rules in Step, AI Agent Plan (2026-12-17)
+- **Guided tour**: a 7-step walkthrough of the home page starts on a visitor's first visit. The page dims and blurs except one element, which gets a dotted outline and a pointer; a card shows "Step N/7" with Skip, Back and Next. It's remembered per browser in `localStorage` (`youto_tour_v1_done`) and replayed from the new **Tour** button in the navbar. Works on mobile (card pinned to the bottom), in both Doomscroll looks, with the keyboard and with reduced motion. No new dependency. Details: `docs/product/GUIDED_TOUR.md`.
+- **Guest rules**: the guest banner now lists all four allowances (it left out the AI quiz) plus the 15-video import cap, English output and 24-hour deletion; the home hero line names the quiz too. Fixed: a guest who used their quiz got the generic "You've reached the demo limit" modal instead of "That was your free AI quiz", because the UI store didn't know the `quiz` feature. No backend change. Details: `docs/product/GUEST_DEMO.md`.
+- **Docs**: `docs/product/AI_AGENT.md` plans the single AI agent icon (not built) and five free AI features: Ask this video, study coach, auto learning path, flashcards from mistakes, weekly digest.
+- **Ops**: none.

@@ -3,6 +3,8 @@ import Navbar from "../components/common/Navbar";
 import { Link } from "react-router-dom";
 import { useStartDemo } from "../hooks/useDemo";
 import { useAuthStore } from "../store/authStore";
+import GuidedTour from "../components/tour/GuidedTour";
+import { GUEST_ALLOWANCE_SHORT } from "../utils/constants";
 
 /* ── data ──────────────────────────────────────────────────────────────────── */
 interface Incident {
@@ -278,12 +280,12 @@ export default function HomePage() {
       <div className={`hp2${dreamMode ? " dream" : ""}`}>
         <main className="hp2-shell">
           {/* ── hero ── */}
-          <header className="hp2-hero hp2-card">
+          <header className="hp2-hero hp2-card" data-tour="hero">
             <div className="hp2-hero-copy">
               <p className="hp2-eyebrow">{eyebrow}</p>
               <h1>{heroTitle}</h1>
               <p className="hp2-hero-desc">{heroDesc}</p>
-              <div className="hp2-hero-actions">
+              <div className="hp2-hero-actions" data-tour="hero-actions">
                 <Link to="/discover" className="hp2-btn-primary">
                   Discover Courses
                 </Link>
@@ -306,6 +308,7 @@ export default function HomePage() {
                   onClick={handleDream}
                   aria-pressed={dreamMode}
                   type="button"
+                  data-tour="doomscroll"
                 >
                   Doomscroll Mode: {dreamMode ? "ON" : "OFF"}
                 </button>
@@ -320,7 +323,7 @@ export default function HomePage() {
               )}
               {showDemo && !isGuest && !demo.error && (
                 <p className="mt-4 font-mono text-xs uppercase tracking-[0.08em] text-neo-ink/70">
-                  Demo: no sign-up, 1 import, 1 AI summary, 1 recommendation
+                  Demo: no sign-up, {GUEST_ALLOWANCE_SHORT}
                 </p>
               )}
             </div>
@@ -1587,6 +1590,7 @@ export default function HomePage() {
           </section>
         </main>
       </div>
+      <GuidedTour />
     </>
   );
 }

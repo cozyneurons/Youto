@@ -1,12 +1,21 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
 import { useNotificationStore } from "../../store/notificationStore";
+import { useUIStore } from "../../store/uiStore";
 import GuestBanner from "./GuestBanner";
 
 export default function Navbar() {
   const { user, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const startTour = useUIStore((s) => s.startTour);
+
+  // The tour walks through the home page, so replaying it from elsewhere goes home first.
+  const replayTour = () => {
+    if (pathname !== "/") navigate("/");
+    startTour();
+  };
 
   const { notifications, fetchNotifications, markAsRead } = useNotificationStore();
   const [showNotifications, setShowNotifications] = useState(false);
@@ -42,10 +51,10 @@ export default function Navbar() {
           <Link to="/" className="nav-link">
             Home
           </Link>
-          <Link to="/dashboard" className="nav-link">
+          <Link to="/dashboard" className="nav-link" data-tour="nav-dashboard">
             Dashboard
           </Link>
-          <Link to="/discover" className="nav-link">
+          <Link to="/discover" className="nav-link" data-tour="nav-discover">
             Discover
           </Link>
         </div>
@@ -53,6 +62,31 @@ export default function Navbar() {
 
       {/* Right Actions Group */}
       <div className="navbar-actions">
+        <button
+          type="button"
+          onClick={replayTour}
+          className="btn btn-ghost btn-sm"
+          data-tour="tour-replay"
+          aria-label="Replay the site tour"
+          title="Replay the site tour"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+            <path d="M12 17h.01" />
+          </svg>
+          <span className="hidden sm:inline">Tour</span>
+        </button>
         {isAuthenticated ? (
           <>
             <div style={{ position: "relative" }}>
@@ -171,6 +205,7 @@ export default function Navbar() {
             <Link
               to="/profile"
               className="avatar"
+              data-tour="account"
               title={user?.is_guest ? "Guest (demo)" : "Profile"}
               aria-label={user?.is_guest ? "Profile (guest demo account)" : "Profile"}
               style={{ marginLeft: "4px", cursor: "pointer" }}
@@ -183,6 +218,7 @@ export default function Navbar() {
             <Link
               to="/login"
               className="btn btn-primary btn-sm"
+              data-tour="account"
               style={{ fontWeight: 500, marginLeft: "8px" }}
             >
               Log in
