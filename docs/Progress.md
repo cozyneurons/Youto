@@ -197,3 +197,9 @@
 ## 30. AI Mascot Restyled as a Sphere (2026-12-17)
 - The mascot is now a simple glossy sphere in the site's purple (`#b99cff`, picked from five palette colours) with two white pill-shaped eyes (in the style of the Grok bot logo, as asked), instead of the robot with a face screen and antenna. The eyes roam the whole sphere to follow the cursor. Moods stay: a wiggle to say hello, looking around while the AI works, `^ ^` when done, slanted eyes and a sweat drop on failure. Behaviour, placement and code paths are unchanged. Details: `docs/product/AI_MASCOT.md`.
 - **Ops**: none.
+
+## 31. Code Graph with Graphify (2026-12-17)
+- **What**: `graphify-out/graph.json` (~2 MB) and `GRAPH_REPORT.md` map the codebase as a knowledge graph (2,120 nodes, 4,999 edges, 131 subsystems), built with Graphify 0.9.130 in code-only mode: local tree-sitter parsing, no LLM, no API key, free. Agents query it (`graphify explain/path/query/callers`) instead of reading many files.
+- **How to rebuild and use**: `docs/architecture/GRAPHIFY.md`; agent rules in `CLAUDE.md`. Pre-commit's large-file and whitespace hooks skip `graphify-out/`; `graph.html` and caches are gitignored.
+- **Spotted on the way**: an import cycle between `services/transcript_providers.py` and `services/youtube_service.py`.
+- **Ops**: none. No app code changed.
