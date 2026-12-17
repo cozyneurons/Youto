@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { quizService } from "../../services/quizService";
 import type { Quiz } from "../../types";
 import { getErrorMessage } from "../../utils/errors";
+import { withAgent } from "../../store/agentStore";
+import { useAgentActions } from "../../hooks/useAgentActions";
 
 interface Props {
   lessonId: number;
@@ -22,6 +24,9 @@ export default function QuizPanel({ lessonId }: Props) {
   const [current, setCurrent] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [score, setScore] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  // Set synchronously, so a double press (or a press plus the mascot) can't start two requests.
+  const generating = useRef(false);
 
   useEffect(() => {
     let isActive = true;
@@ -47,16 +52,28 @@ export default function QuizPanel({ lessonId }: Props) {
     setScore(0);
   };
 
-  const generate = async (regenerate: boolean) => {
+  /** `spot` is where the AI mascot flies while it works: the button pressed, or the card. */
+  const generate = async (regenerate: boolean, spot: HTMLElement | null) => {
+    if (generating.current) return;
+    generating.current = true;
     setIsGenerating(true);
     setGenerateError(null);
     try {
-      const data = await quizService.generateQuiz(lessonId, regenerate);
+      const data = await withAgent(
+        spot,
+        {
+          working: "Writing 10 questions…",
+          done: "Quiz ready. Good luck!",
+          failed: "I couldn't write a quiz just now.",
+        },
+        () => quizService.generateQuiz(lessonId, regenerate)
+      );
       setQuiz(data.quiz);
       startRun();
     } catch (err) {
       setGenerateError(getErrorMessage(err, "Couldn't generate a quiz right now."));
     } finally {
+      generating.current = false;
       setIsGenerating(false);
     }
   };
@@ -73,6 +90,27 @@ export default function QuizPanel({ lessonId }: Props) {
     setSelected(null);
   };
 
+  // The AI mascot's speech bubble offers the quiz when this video can have one.
+  const canQuiz = loadState === "ready" && (quiz !== null || hasTranscript);
+  useAgentActions(
+    canQuiz
+      ? [
+          {
+            id: "lesson-quiz",
+            label: quiz ? "Quiz me on this video" : "Write me a quiz",
+            run: () => {
+              if (quiz) {
+                startRun();
+                sectionRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+              } else {
+                void generate(false, sectionRef.current);
+              }
+            },
+          },
+        ]
+      : []
+  );
+
   const errorText = generateError && (
     <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
       {generateError}
@@ -83,7 +121,7 @@ export default function QuizPanel({ lessonId }: Props) {
     <button
       type="button"
       className={`btn ${variant}`}
-      onClick={() => generate(regenerate)}
+      onClick={(e) => void generate(regenerate, e.currentTarget)}
       disabled={isGenerating}
     >
       {isGenerating ? (
@@ -226,6 +264,7 @@ export default function QuizPanel({ lessonId }: Props) {
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="quiz-title"
       className="mt-6 rounded-[22px] border-3 border-neo-ink bg-neo-surface p-5 shadow-neo sm:p-6"
     >

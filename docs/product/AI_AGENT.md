@@ -5,7 +5,9 @@ Status: **planned, not built**. Everything here runs on the free Gemini tier plu
 Built today: per-video AI summary, per-video AI quiz (10 MCQs), Discover recommendations, Groq phase grouping. Summaries and quizzes are always written in English.
 
 ## The agent icon (design)
-One floating button, the Youto agent, is the single entry point for every AI feature. Today's separate summary and quiz buttons would move into it.
+**The mascot is built**: see [AI_MASCOT.md](./AI_MASCOT.md). It rests bottom right, its eyes follow the cursor, it can be dragged, it flies to whichever AI feature is working, it leads the guided tour, and clicking it opens a speech bubble with the page's AI actions. The side panel and conversation thread below are still the plan for when the tutor and study coach arrive; the summary and quiz buttons stay where they are, and the bubble offers them too.
+
+One floating button, the Youto agent, is the single entry point for every AI feature.
 
 - **Where**: bottom-right on every signed-in page (above the mobile safe area), with a small mascot face. A dot shows when the agent has something new (a revision plan ready, a flashcard due).
 - **Opens**: a panel (side sheet on desktop, bottom sheet on mobile) with actions that depend on the page:

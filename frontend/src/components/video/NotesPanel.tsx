@@ -6,10 +6,17 @@ import { courseService } from "../../services/courseService";
 import RichTextEditor from "./RichTextEditor";
 import { renderRichTextWithTimestamps } from "../../utils/timestampParser";
 import { getErrorMessage } from "../../utils/errors";
+import { withAgent } from "../../store/agentStore";
 
 interface Props {
   lessonId: number;
   summary?: string | null;
+  /**
+   * Set when the AI mascot was asked to summarise this video: the panel opens its Summary tab
+   * and generates one if there isn't one yet, then calls `onSummaryRequestDone`.
+   */
+  summaryRequested?: boolean;
+  onSummaryRequestDone?: () => void;
 }
 
 // Saves flushed on unmount, per lesson. A remount waits for them before loading, so it never
@@ -19,7 +26,12 @@ const flushedSaves = new Map<number, Promise<void>>();
 type LoadState = "loading" | "ready" | "error";
 type SaveStatus = "saved" | "pending" | "saving" | "error";
 
-export default function NotesPanel({ lessonId, summary: initialSummary }: Props) {
+export default function NotesPanel({
+  lessonId,
+  summary: initialSummary,
+  summaryRequested = false,
+  onSummaryRequestDone,
+}: Props) {
   const [notes, setNotes] = useState("");
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -34,6 +46,10 @@ export default function NotesPanel({ lessonId, summary: initialSummary }: Props)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveSeq = useRef(0);
   const latestNotes = useRef("");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const summaryButtonRef = useRef<HTMLButtonElement>(null);
+  // Set synchronously, so a double press (or a press plus the mascot) can't start two requests.
+  const generating = useRef(false);
 
   useEffect(() => {
     currentLessonId.current = lessonId;
@@ -119,12 +135,23 @@ export default function NotesPanel({ lessonId, summary: initialSummary }: Props)
     void save(lessonId, latestNotes.current);
   };
 
-  const handleGenerateSummary = async () => {
+  /** `spot` is where the AI mascot flies while it works: the button pressed, or the panel. */
+  const handleGenerateSummary = async (spot: HTMLElement | null) => {
+    if (generating.current) return;
+    generating.current = true;
     setIsGenerating(true);
     setGenerateError(null);
     const targetLessonId = lessonId;
     try {
-      const data = await courseService.generateSummary(targetLessonId);
+      const data = await withAgent(
+        spot,
+        {
+          working: "Reading the video…",
+          done: "Your summary is ready!",
+          failed: "I couldn't summarise this one.",
+        },
+        () => courseService.generateSummary(targetLessonId)
+      );
       if (currentLessonId.current === targetLessonId) {
         setSummary(data.summary);
       }
@@ -133,14 +160,35 @@ export default function NotesPanel({ lessonId, summary: initialSummary }: Props)
         setGenerateError(getErrorMessage(err, "Failed to generate summary."));
       }
     } finally {
+      generating.current = false;
       if (currentLessonId.current === targetLessonId) {
         setIsGenerating(false);
       }
     }
   };
 
+  // Asked from the mascot's speech bubble: show the summary, writing it first if needed.
+  const generateRef = useRef(handleGenerateSummary);
+  useEffect(() => {
+    generateRef.current = handleGenerateSummary;
+  });
+  const [autoGenerate, setAutoGenerate] = useState(false);
+  useEffect(() => {
+    if (!summaryRequested) return;
+    onSummaryRequestDone?.();
+    setTab("summary");
+    if (summary) panelRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    else setAutoGenerate(true);
+  }, [summaryRequested, summary, onSummaryRequestDone]);
+  // Once the Summary tab is showing, generate with the mascot perched on its button.
+  useEffect(() => {
+    if (!autoGenerate || tab !== "summary") return;
+    setAutoGenerate(false);
+    void generateRef.current(summaryButtonRef.current ?? panelRef.current);
+  }, [autoGenerate, tab]);
+
   return (
-    <div className="notes-panel">
+    <div className="notes-panel" ref={panelRef}>
       <div className="notes-tabs">
         <button
           className={`tab-btn ${tab === "edit" ? "active" : ""}`}
@@ -229,8 +277,9 @@ export default function NotesPanel({ lessonId, summary: initialSummary }: Props)
                 </p>
               )}
               <button
+                ref={summaryButtonRef}
                 className="btn btn-primary"
-                onClick={handleGenerateSummary}
+                onClick={(e) => void handleGenerateSummary(e.currentTarget)}
                 disabled={isGenerating}
               >
                 {isGenerating ? (

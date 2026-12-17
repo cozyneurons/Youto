@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import QuizPanel from "../components/video/QuizPanel";
 import { quizService } from "../services/quizService";
 import type { Quiz } from "../types";
+import { useAgentStore } from "../store/agentStore";
 
 const flush = () => act(async () => {});
 
@@ -68,6 +69,34 @@ describe("QuizPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("Question 1 of 10")).toBeInTheDocument();
+  });
+
+  it("offers the quiz in the mascot's bubble and sends the mascot to it while it writes", async () => {
+    useAgentStore.setState({ actions: [] });
+    vi.spyOn(quizService, "getQuiz").mockResolvedValue({ quiz: null, has_transcript: true });
+    let finish: (v: { quiz: Quiz; has_transcript: boolean }) => void = () => {};
+    const generate = vi.spyOn(quizService, "generateQuiz").mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<QuizPanel lessonId={8} />);
+    await flush();
+
+    const action = useAgentStore.getState().actions.find((a) => a.id === "lesson-quiz");
+    expect(action?.label).toBe("Write me a quiz");
+    act(() => action!.run());
+    // A second press while it's writing doesn't start another request.
+    fireEvent.click(screen.getByRole("button", { name: /Writing 10 questions/ }));
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(useAgentStore.getState()).toMatchObject({ mood: "thinking" });
+    expect(useAgentStore.getState().target?.tagName).toBe("SECTION");
+
+    await act(async () => finish({ quiz: makeQuiz(), has_transcript: true }));
+    expect(screen.getByText("Question 1 of 10")).toBeInTheDocument();
+    expect(useAgentStore.getState().actions.find((a) => a.id === "lesson-quiz")?.label).toBe(
+      "Quiz me on this video"
+    );
   });
 
   it("offers a saved quiz and regenerates it on New quiz", async () => {

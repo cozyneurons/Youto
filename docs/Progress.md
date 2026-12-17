@@ -185,3 +185,11 @@
 ## 28. Tour Offered Once to Newcomers; Doomscroll Toggle Removed (2026-12-17)
 - **Tour offer**: the tour no longer starts by itself. A first-time visitor who isn't signed in gets one popup, "Want a quick tour of Youto?" (Show me around / Not now). It's remembered in `localStorage` as soon as it shows, so a refresh doesn't ask again, and signed-in members and demo guests are never asked. The navbar Tour button still replays it.
 - **Doomscroll mode removed**: the home page's ON/OFF toggle and its alternate copy are gone; the page keeps its default look ("Down the Rabbit Hole"). The tour drops that step and is now 6 steps.
+
+## 29. The AI Mascot (2026-12-17)
+- **What**: Youto's AI now has a face: a small red robot (Youto red `#d75d35`, a cream face screen, a play-button antenna), drawn as inline SVG. It rests bottom right on every page except the sign-in and account-email pages, its eyes follow the cursor and it blinks. It can be dragged anywhere (or moved with the arrow keys) and remembers the spot in `localStorage` (`youto_agent_spot_v1`).
+- **AI features**: Generate AI Summary, Generate quiz / New quiz and Discover's Find Best Course now send the mascot to that button. It thinks while the AI works, with a short line in a speech bubble, then cheers or looks sorry and flies back. Clicking it opens a bubble with the page's AI actions (on a lesson: summarise, quiz).
+- **Tour**: the mascot replaces the yellow pointer. It waves beside the first-visit offer, flies to each step, and cheers after Finish.
+- **Fix on the way**: pressing Generate twice quickly (or Generate plus the mascot) could start two AI requests; a synchronous guard now allows one.
+- **Code and docs**: `components/agent/`, `store/agentStore.ts` (`withAgent()` for new AI features), `docs/product/AI_MASCOT.md`. No new dependency, no backend change.
+- **Ops**: none.

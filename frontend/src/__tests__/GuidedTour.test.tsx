@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GuidedTour from "../components/tour/GuidedTour";
 import { TOUR_STEPS } from "../components/tour/tourSteps";
 import { useUIStore } from "../store/uiStore";
+import { AGENT_LINGER_MS, useAgentStore } from "../store/agentStore";
 import { TOUR_STORAGE_KEY } from "../utils/tourStorage";
 import { ls } from "../utils/localStorage";
 
@@ -24,6 +25,7 @@ const realRect = HTMLElement.prototype.getBoundingClientRect;
 beforeEach(() => {
   localStorage.clear();
   useUIStore.setState({ tourOpen: false });
+  useAgentStore.getState().goHome();
   HTMLElement.prototype.getBoundingClientRect = function () {
     return { top: 100, left: 40, width: 120, height: 40, right: 160, bottom: 140 } as DOMRect;
   };
@@ -108,6 +110,42 @@ describe("GuidedTour", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("sends the AI mascot to greet, then to each step, and home after", () => {
+    vi.useFakeTimers();
+    renderTour();
+    act(() => vi.advanceTimersByTime(1000));
+    const agent = () => useAgentStore.getState();
+    // It waves beside the offer.
+    expect(agent()).toMatchObject({ mode: "guide", mood: "wave" });
+    expect(screen.getByRole("dialog").contains(agent().target)).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show me around" }));
+    for (const [i, step] of TOUR_STEPS.entries()) {
+      expect(agent().mode).toBe("guide");
+      expect(agent().target).toHaveAttribute("data-tour", step.target);
+      fireEvent.click(
+        screen.getByRole("button", { name: i === TOUR_STEPS.length - 1 ? "Finish" : "Next" })
+      );
+    }
+    // Finishing makes it cheer before flying home.
+    expect(agent().mood).toBe("happy");
+    act(() => vi.advanceTimersByTime(AGENT_LINGER_MS));
+    expect(agent()).toMatchObject({ mode: "home", target: null });
+  });
+
+  it("sends the mascot straight home when the offer or the tour is turned down", () => {
+    vi.useFakeTimers();
+    renderTour();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(useAgentStore.getState()).toMatchObject({ mode: "home", target: null });
+
+    act(() => useUIStore.getState().startTour());
+    expect(useAgentStore.getState().mode).toBe("guide");
+    fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
+    expect(useAgentStore.getState()).toMatchObject({ mode: "home", mood: "idle" });
   });
 
   it("leaves out steps whose element isn't on the page", () => {
