@@ -11,7 +11,7 @@ Browser ── React SPA (Vercel) ──REST /api/*──▶ FastAPI (Docker on 
 FastAPI ─▶ PostgreSQL 16 (SQLAlchemy 2; schema via Alembic only)
         ─▶ Redis 7 (curriculum cache, refresh-token revocation by jti)
         ─▶ BackgroundTasks (in-process): transcript extraction, summaries, emails
-        ─▶ External: YouTube Data API v3, yt-dlp, youtube-transcript-api,
+        ─▶ External: YouTube Data API v3, yt-dlp, SerpApi + Supadata (transcripts),
                      Gemini (summaries/recommendations), Groq (phase grouping),
                      Google OAuth (tokeninfo + userinfo), Arctic Shift (Reddit), SMTP
 Cron (external caller) ─▶ POST /api/cron/check-overdue | /api/cron/retry-extractions

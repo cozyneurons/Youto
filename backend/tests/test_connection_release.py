@@ -12,12 +12,12 @@ from app.models.course import Course
 from app.models.lesson import Lesson
 from app.services.auth_service import create_access_token
 from app.services.database import get_db
-from app.services.youtube_service import Transcript, TranscriptSegment, TranscriptUnavailable
+from app.services.youtube_service import Transcript, TranscriptSegment
 from tests.conftest import TestingSessionLocal
 
 
 def _transcript(text):
-    return Transcript([TranscriptSegment(0, 1000, text)], "en", True, "yt-dlp")
+    return Transcript([TranscriptSegment(0, 1000, text)], "en", True, "serpapi")
 
 
 @pytest.fixture()
@@ -86,13 +86,13 @@ def test_generate_summary_releases_connection(
 
     def captions(video_id):
         _assert_released(sessions)
-        return "a fetched transcript that is comfortably longer than fifty characters"
+        return _transcript("a fetched transcript that is comfortably longer than fifty characters")
 
     def summarize(**kwargs):
         _assert_released(sessions)
         return "the summary"
 
-    monkeypatch.setattr("app.services.youtube_service.get_captions", captions)
+    monkeypatch.setattr("app.services.youtube_service.get_transcript", captions)
     monkeypatch.setattr("app.services.llm_service.generate_summary", summarize)
 
     resp = recording_client.post(f"/api/lessons/{lesson_id}/generate-summary")
@@ -112,8 +112,10 @@ def test_generate_summary_keeps_fetched_transcript_when_llm_fails(
         db_session, test_user, video_url="https://www.youtube.com/watch?v=abc123def45"
     )
     monkeypatch.setattr(
-        "app.services.youtube_service.get_captions",
-        lambda vid: "a fetched transcript that is comfortably longer than fifty characters",
+        "app.services.youtube_service.get_transcript",
+        lambda vid: _transcript(
+            "a fetched transcript that is comfortably longer than fifty characters"
+        ),
     )
     monkeypatch.setattr("app.services.llm_service.generate_summary", lambda **kw: "")
 
@@ -213,29 +215,19 @@ def test_extract_task_releases_connection(
 
     lesson_id = _lesson(db_session, test_user, description="")
 
-    def transcript(video_id):
-        _assert_released(sessions)
-        return _transcript("fresh transcript")
-
     def metadata(url):
         _assert_released(sessions)
-        return {}
+        return {"description": "from metadata"}
 
-    def summarize(transcript, *a, **k):
-        _assert_released(sessions)
-        return "ai description"
-
-    monkeypatch.setattr("app.services.youtube_service.get_transcript", transcript)
     monkeypatch.setattr("app.services.youtube_service.extract_video_metadata", metadata)
-    monkeypatch.setattr("app.services.llm_service.generate_summary", summarize)
 
     extract_video_task("abc123def45", lesson_id)
 
     db_session.expire_all()
     row = db_session.get(Lesson, lesson_id)
     assert row.extraction_status == "completed"
-    assert row.transcript == "fresh transcript"
-    assert row.description == "**AI Generated Description:**\n\nai description"
+    assert row.description == "from metadata"
+    assert row.transcript is None, "transcripts are fetched on demand, not on import"
 
 
 def test_extract_task_keeps_description_written_meanwhile(
@@ -252,10 +244,6 @@ def test_extract_task_keeps_description_written_meanwhile(
         other.close()
         return {"description": "from yt-dlp"}
 
-    def no_captions(video_id):
-        raise TranscriptUnavailable("no_captions", "The video has no captions")
-
-    monkeypatch.setattr("app.services.youtube_service.get_transcript", no_captions)
     monkeypatch.setattr("app.services.youtube_service.extract_video_metadata", metadata)
 
     extract_video_task("abc123def45", lesson_id)
@@ -263,26 +251,7 @@ def test_extract_task_keeps_description_written_meanwhile(
     db_session.expire_all()
     row = db_session.get(Lesson, lesson_id)
     assert row.description == "written by someone else"
-    assert row.extraction_status == "no_transcript"
-
-
-def test_extract_task_marks_retry_on_failure(
-    recording_session_factory, sessions, db_session, test_user, monkeypatch
-):
-    from app.tasks.extract_video import extract_video_task
-
-    lesson_id = _lesson(db_session, test_user, description="has one")
-
-    def boom(video_id):
-        raise RuntimeError("captions down")
-
-    monkeypatch.setattr("app.services.youtube_service.get_transcript", boom)
-    extract_video_task("abc123def45", lesson_id)
-
-    db_session.expire_all()
-    row = db_session.get(Lesson, lesson_id)
-    assert row.extraction_status == "pending_retry"
-    assert row.extraction_attempts == 1
+    assert row.extraction_status == "completed"
 
 
 def _make_guest(db_session, user):
@@ -300,13 +269,13 @@ def test_guest_summary_releases_connection_after_spending_quota(
 
     def captions(video_id):
         _assert_released(sessions)
-        return "a fetched transcript that is comfortably longer than fifty characters"
+        return _transcript("a fetched transcript that is comfortably longer than fifty characters")
 
     def summarize(**kwargs):
         _assert_released(sessions)
         return "the summary"
 
-    monkeypatch.setattr("app.services.youtube_service.get_captions", captions)
+    monkeypatch.setattr("app.services.youtube_service.get_transcript", captions)
     monkeypatch.setattr("app.services.llm_service.generate_summary", summarize)
 
     assert recording_client.post(f"/api/lessons/{lesson_id}/generate-summary").status_code == 200

@@ -183,9 +183,6 @@ jobs:
             echo "${{ steps.compose.outputs.b64 }}" | base64 -d > docker-compose.prod.yml.new
             BACKEND_TAG="$TAG" docker compose -f docker-compose.prod.yml.new config --quiet
             mv docker-compose.prod.yml.new docker-compose.prod.yml
-            # Holds the optional YouTube cookies file. Created here so Docker doesn't
-            # create it as root; an existing directory keeps its permissions.
-            [ -d secrets ] || { mkdir secrets && chmod 711 secrets; }
             COMPOSE="docker compose -f docker-compose.prod.yml"
 
             # Remember the image running now (by ID, since :latest is about to move)

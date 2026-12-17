@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.models.lesson import Lesson
 from app.models.user import User
-from app.services import guest_service, llm_service
+from app.services import guest_service, llm_service, transcript_service
+from app.services.youtube_service import TranscriptUnavailable
 from app.utils.logger import logger
 
 QUESTION_COUNT = 10
@@ -25,7 +26,12 @@ MAX_TRANSCRIPT_CHARS = 60_000
 # A malformed answer is retried once, so a quiz costs at most this many calls.
 MAX_ATTEMPTS = 2
 
-NO_TRANSCRIPT_DETAIL = "Quiz needs a transcript, and this video doesn't have one yet."
+NO_TRANSCRIPT_DETAIL = "This video has no captions, so a quiz can't be made from it."
+TRANSCRIPT_QUOTA_DETAIL = (
+    "The free transcript quota is used up for now. Please try again later "
+    "(it resets each month, and hourly for bursts)."
+)
+TRANSCRIPT_FAILED_DETAIL = "Couldn't get this video's transcript right now. Please try again."
 BUSY_DETAIL = "The AI quiz service is busy right now. Please try again in a minute."
 FAILED_DETAIL = "Couldn't generate a quiz right now. Please try again."
 
@@ -116,10 +122,6 @@ class Quiz(BaseModel):
         return value
 
 
-def has_usable_transcript(transcript: Optional[str]) -> bool:
-    return bool(transcript and len(transcript.strip()) >= llm_service.MIN_TRANSCRIPT_LEN)
-
-
 def parse_quiz(raw: str) -> Quiz:
     """Parse and validate Gemini's answer. Raises ValueError when it isn't a valid quiz."""
     text = raw.strip()
@@ -164,12 +166,29 @@ def _generate(title: str, transcript: str) -> Quiz:
     raise HTTPException(status_code=503, detail=FAILED_DETAIL)
 
 
+def quiz_possible(lesson: Lesson) -> bool:
+    """Whether a quiz can be generated: the lesson has a transcript or one may be fetched."""
+    return transcript_service.transcript_obtainable(lesson)
+
+
+def _transcript_error(exc: TranscriptUnavailable) -> HTTPException:
+    if exc.permanent:
+        return HTTPException(status_code=400, detail=NO_TRANSCRIPT_DETAIL)
+    if exc.reason == "quota":
+        return HTTPException(
+            status_code=503, detail=TRANSCRIPT_QUOTA_DETAIL, headers={"Retry-After": "3600"}
+        )
+    return HTTPException(status_code=503, detail=TRANSCRIPT_FAILED_DETAIL)
+
+
 def get_or_generate_quiz(db: Session, lesson: Lesson, user: User, regenerate: bool) -> dict:
     """Return the lesson's quiz, generating (and saving) it when missing or asked to.
 
-    A saved quiz is returned without touching Gemini or the guest quota. Otherwise
-    one guest quiz is consumed (refunded if generation fails). Raises 400 without a
-    usable transcript and 503 when Gemini is unavailable or rate limited.
+    A saved quiz is returned without touching Gemini or the guest quota. Otherwise the
+    transcript is fetched first if the lesson has none (spending transcript-API quota),
+    and one guest quiz is consumed (refunded if anything fails). Raises 400 when the
+    video has no captions and 503 when a transcript API or Gemini is unavailable or out
+    of quota.
     """
     if not regenerate:
         existing = stored_quiz(lesson)
@@ -177,16 +196,22 @@ def get_or_generate_quiz(db: Session, lesson: Lesson, user: User, regenerate: bo
             return existing
     if not llm_service.is_gemini_ready():
         raise HTTPException(status_code=503, detail="AI quizzes are not configured.")
-    if not has_usable_transcript(lesson.transcript):
+    if not quiz_possible(lesson):
         raise HTTPException(status_code=400, detail=NO_TRANSCRIPT_DETAIL)
 
-    lesson_id, title, transcript = lesson.id, lesson.title, lesson.transcript
+    lesson_id, title = lesson.id, lesson.title
     user_id, is_guest = user.id, user.is_guest
-    # Commits, which also ends the read transaction, so the pooled connection isn't
-    # held open during the slow Gemini call (COR-2).
+    # Commits, which also ends the read transaction.
     guest_service.consume_guest_quota(db, user, "quiz")
-    db.rollback()
     try:
+        try:
+            transcript = transcript_service.ensure_transcript(db, lesson_id)
+        except TranscriptUnavailable as exc:
+            raise _transcript_error(exc) from exc
+        if not transcript_service.has_usable_text(transcript):
+            raise HTTPException(status_code=400, detail=NO_TRANSCRIPT_DETAIL)
+        # Don't hold the pooled connection open during the slow Gemini call (COR-2).
+        db.rollback()
         quiz = _generate(title, transcript)
         row = db.get(Lesson, lesson_id)
         if row is None:

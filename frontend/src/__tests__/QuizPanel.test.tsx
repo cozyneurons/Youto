@@ -22,11 +22,11 @@ describe("QuizPanel", () => {
     vi.restoreAllMocks();
   });
 
-  it("says a transcript is needed instead of offering to generate", async () => {
+  it("says the video has no captions instead of offering to generate", async () => {
     vi.spyOn(quizService, "getQuiz").mockResolvedValue({ quiz: null, has_transcript: false });
     render(<QuizPanel lessonId={1} />);
     await flush();
-    expect(screen.getByText(/Quiz needs a transcript/)).toBeInTheDocument();
+    expect(screen.getByText(/has no captions/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate quiz" })).not.toBeInTheDocument();
   });
 

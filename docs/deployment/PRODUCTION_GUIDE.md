@@ -22,7 +22,7 @@
 12. [Pre-Launch Checklist](#12-pre-launch-checklist)
 13. [Monitoring & Maintenance](#13-monitoring--maintenance)
 14. [Rollback Procedure](#14-rollback-procedure)
-15. [YouTube Cookies & Transcripts](#15-youtube-cookies--transcripts)
+15. [Transcripts (SerpApi + Supadata)](#15-transcripts-serpapi--supadata)
 
 ---
 
@@ -164,7 +164,7 @@ The production compose file reads this one file for both Compose interpolation (
 
 - `APP_ENV=production` (the default) refuses to start with a placeholder or <32-character `SECRET_KEY`, or with `CRON_SECRET` equal to `SECRET_KEY`.
 - `CRON_SECRET` must match the `CRON_SECRET` GitHub Actions secret used by `scheduled-jobs.yml`.
-- `YOUTUBE_COOKIES_PATH` is set by `docker-compose.prod.yml`; put the cookies file in `~/youto/secrets/` (§15), not in `.env`.
+- `SERPAPI_API_KEY` and `SUPADATA_API_KEY` enable transcripts (§15). Without them quizzes are unavailable and summaries use the video description.
 - `BACKEND_TAG` is written by the deploy job (the deployed commit SHA). Don't edit it by hand except for a manual rollback (§14).
 
 ---
@@ -439,43 +439,28 @@ A deploy whose health check fails rolls the backend back to the previous image a
 
 ---
 
-## 15. YouTube Cookies & Transcripts
+## 15. Transcripts (SerpApi + Supadata)
 
-YouTube answers requests from cloud servers with "Sign in to confirm you're not a bot", so without cookies most lessons get no transcript. The fix costs nothing: cookies from a **throwaway** Google account (never your main one; YouTube can flag accounts used this way).
+YouTube blocks caption requests from cloud servers, so transcripts come from two hosted APIs with free tiers: **SerpApi** (250 calls a month, at most 50 an hour) first, and **Supadata** (100 a month, `mode=native`, so never AI-generated) as the backup. A transcript is fetched **only when a feature needs it** (Generate quiz, Generate summary) and is then saved on the lesson for good. Imports fetch only video metadata. When both quotas are used up, the quiz says so and the summary falls back to the video description.
 
-**Export** (on your computer): sign in to the throwaway account in a private window, open youtube.com, export the cookies in Netscape format with an extension such as "Get cookies.txt LOCALLY", and close the window **without signing out** (signing out invalidates them). The file works like a password: never commit, upload or share it.
-
-**Install** (once, and again whenever they expire). A step-by-step version for non-developers, which copies the file by clipboard instead of `scp`, is in [YOUTUBE_COOKIES.md](YOUTUBE_COOKIES.md):
+**Keys** (free sign-ups, no card): add them to `~/youto/.env` and recreate the backend.
 
 ```bash
-# From your computer:
-scp -i <key.pem> youtube_cookies.txt ubuntu@<server-ip>:~/youtube_cookies.txt
-
-# On the server: owned by the container's user (10001), readable by no one else.
 cd ~/youto
-sudo install -o 10001 -g 10001 -m 600 ~/youtube_cookies.txt secrets/youtube_cookies.txt
-rm ~/youtube_cookies.txt
+read -p "Paste SerpApi key: " K && echo "SERPAPI_API_KEY=$K" >> .env
+read -p "Paste Supadata key: " K && echo "SUPADATA_API_KEY=$K" >> .env
 docker compose -f docker-compose.prod.yml up -d --force-recreate backend
 ```
 
-The deploy job creates `~/youto/secrets` (mode 711) if it is missing. The directory is mounted read-only at `/run/youto-secrets`, and `YOUTUBE_COOKIES_PATH` points there. The backend copies the file to a private temp file because yt-dlp rewrites cookies as YouTube rotates them; a newly uploaded file replaces that copy on the next request.
-
-**Check one video, then backfill** (one video at a time, 20 s apart, stops after 3 blocked videos in a row; safe to stop and rerun):
+**Optional backfill** (spends quota on purpose; one video every 75 s to stay under SerpApi's hourly limit; stops when the quota runs out; safe to rerun):
 
 ```bash
 C="docker compose -f docker-compose.prod.yml"
-$C exec -T backend python -m app.tasks.backfill_transcripts --limit 1
-nohup $C exec -T backend python -m app.tasks.backfill_transcripts --limit 500 > ~/backfill.log 2>&1 &
+nohup $C exec -T backend python -m app.tasks.backfill_transcripts --limit 20 > ~/backfill.log 2>&1 &
 tail -f ~/backfill.log
 ```
 
-**Status of each lesson** (`lessons.extraction_status`): `completed` (transcript and timestamped `transcript_segments` saved), `no_transcript` (the video has no captions or is unavailable; not retried), `pending_retry` → `failed` after 3 attempts (YouTube blocked the request; `extraction_error` starts with `blocked:`). Coverage:
-
-```bash
-$C exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT extraction_status, count(*), count(transcript) AS with_transcript FROM lessons GROUP BY 1;"'
-```
-
-**Knowing when they expire:** cookies usually last weeks to a couple of months, and die early if you sign out of the account or change its password. The 6-hourly `retry-extractions` job (`scheduled-jobs.yml`) reads `transcripts` from the endpoint's answer and **fails with "YouTube cookies need replacing"** when at least 3 lessons were blocked in the last 24 hours and blocked outnumbers completed. GitHub emails you about the failed run. Then export and install new cookies as above, and run the backfill once: the cron gives up on a lesson after 3 blocked attempts, and the backfill picks those up again.
+**Check:** `SELECT extraction_status, count(*), count(transcript) AS with_transcript FROM lessons GROUP BY 1;`
 
 ---
 

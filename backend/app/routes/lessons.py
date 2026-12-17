@@ -71,7 +71,7 @@ def get_lesson_quiz(
     lesson = get_accessible_lesson(db, lesson_id, current_user)
     return {
         "quiz": quiz_service.stored_quiz(lesson),
-        "has_transcript": quiz_service.has_usable_transcript(lesson.transcript),
+        "has_transcript": quiz_service.quiz_possible(lesson),
     }
 
 

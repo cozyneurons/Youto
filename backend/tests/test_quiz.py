@@ -261,3 +261,102 @@ def test_call_gemini_raises_quota_error_when_every_model_is_rate_limited(monkeyp
     with pytest.raises(llm_service.GeminiQuotaError):
         llm_service.call_gemini("hi", generation_config={"response_mime_type": "application/json"})
     assert tried == ["first", "second"]
+
+
+@pytest.fixture()
+def transcript_api(monkeypatch):
+    """A configured transcript API whose answer comes from ``state['result']``."""
+    from app.services import transcript_providers, youtube_service
+    from app.services.youtube_service import Transcript, TranscriptSegment
+
+    monkeypatch.setattr(transcript_providers.settings, "SERPAPI_API_KEY", "k")
+    state = {
+        "result": Transcript([TranscriptSegment(0, 1000, TRANSCRIPT)], "en", False, "serpapi"),
+        "calls": 0,
+    }
+
+    def fake(video_id):
+        state["calls"] += 1
+        if isinstance(state["result"], Exception):
+            raise state["result"]
+        return state["result"]
+
+    monkeypatch.setattr(youtube_service, "get_transcript", fake)
+    return state
+
+
+def _video_lesson(db_session, user_id) -> int:
+    course = Course(title="Course", created_by=user_id)
+    db_session.add(course)
+    db_session.commit()
+    lesson = Lesson(
+        course_id=course.id,
+        title="Photosynthesis",
+        order_index=0,
+        video_url="https://www.youtube.com/watch?v=abc123def45",
+    )
+    db_session.add(lesson)
+    db_session.commit()
+    return lesson.id
+
+
+def test_quiz_fetches_a_missing_transcript_on_demand(
+    auth_client, db_session, test_user, gemini, transcript_api
+):
+    lesson_id = _video_lesson(db_session, test_user.id)
+    assert auth_client.get(f"/api/lessons/{lesson_id}/quiz").json()["has_transcript"] is True
+    resp = auth_client.post(f"/api/lessons/{lesson_id}/quiz")
+    assert resp.status_code == 200
+    assert "photosynthesis turns light into sugar" in gemini["calls"][0]["prompt"]
+    db_session.expire_all()
+    assert db_session.get(Lesson, lesson_id).transcript.startswith("In this lesson")
+    # Regenerating reuses the saved transcript.
+    auth_client.post(f"/api/lessons/{lesson_id}/quiz", json={"regenerate": True})
+    assert transcript_api["calls"] == 1
+
+
+def test_transcript_quota_is_a_friendly_503_and_refunds_guests(db_session, gemini, transcript_api):
+    from app.services.youtube_service import TranscriptUnavailable
+
+    guest = User(email="q@guest.youto.invalid", password_hash="x", name="Guest", is_guest=True)
+    db_session.add(guest)
+    db_session.commit()
+    lesson_id = _video_lesson(db_session, guest.id)
+    transcript_api["result"] = TranscriptUnavailable("quota", "Every transcript API is out")
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    previous = dict(app.dependency_overrides)
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            client.headers["Authorization"] = (
+                f"Bearer {create_access_token({'sub': str(guest.id)})}"
+            )
+            resp = client.post(f"/api/lessons/{lesson_id}/quiz")
+    finally:
+        app.dependency_overrides = previous
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == quiz_service.TRANSCRIPT_QUOTA_DETAIL
+    assert gemini["calls"] == []
+    db_session.refresh(guest)
+    assert guest.guest_quizzes_used == 0
+
+
+def test_video_without_captions_is_400(auth_client, db_session, test_user, gemini, transcript_api):
+    from app.services.youtube_service import TranscriptUnavailable
+
+    lesson_id = _video_lesson(db_session, test_user.id)
+    transcript_api["result"] = TranscriptUnavailable("no_captions", "SerpApi: No transcript")
+    resp = auth_client.post(f"/api/lessons/{lesson_id}/quiz")
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == quiz_service.NO_TRANSCRIPT_DETAIL
+    # Remembered: the card stops offering the button and the API isn't asked again.
+    assert auth_client.get(f"/api/lessons/{lesson_id}/quiz").json()["has_transcript"] is False
+    assert auth_client.post(f"/api/lessons/{lesson_id}/quiz").status_code == 400
+    assert transcript_api["calls"] == 1

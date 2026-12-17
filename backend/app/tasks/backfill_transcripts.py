@@ -1,12 +1,14 @@
-"""Re-fetch transcripts for lessons that have no timestamped segments yet.
+"""Fetch transcripts ahead of time for lessons that don't have one yet.
 
-Runs one video at a time with a pause between them, so the requests look like a
-person watching rather than a scraper, and stops early when YouTube keeps blocking
-(usually the cookies need replacing). Safe to stop and run again: it only picks
-lessons that still have no segments.
+Transcripts are normally fetched on demand (when someone generates a quiz or summary),
+because the transcript APIs' free tiers are small: SerpApi gives 250 calls a month and
+at most 50 an hour, Supadata 100 a month. This spends that quota on purpose, so keep
+``--limit`` small. It runs one video at a time, ``--delay`` seconds apart (the default
+stays under SerpApi's hourly limit), and stops as soon as the quota runs out. Safe to
+stop and run again: it only picks lessons that still have no transcript.
 
     docker compose -f docker-compose.prod.yml exec -T backend \\
-        python -m app.tasks.backfill_transcripts --limit 50 --delay 20
+        python -m app.tasks.backfill_transcripts --limit 20
 """
 
 from __future__ import annotations
@@ -15,89 +17,75 @@ import argparse
 import time
 from typing import Callable, Dict, List
 
-from sqlalchemy import exists, select
+from sqlalchemy import or_, select
 
 from app.models.lesson import Lesson
-from app.models.transcript_segment import TranscriptSegment
 from app.services import database
-from app.services.youtube_service import extract_video_id_from_url
-from app.tasks.extract_video import extract_video_task
+from app.services.transcript_service import ensure_transcript, known_to_have_no_transcript
+from app.services.youtube_service import TranscriptUnavailable
 from app.utils.logger import logger
 
 
-def lessons_without_segments(db, limit: int, include_no_transcript: bool = False) -> List[int]:
-    """IDs of lessons with a video but no transcript segments, oldest first."""
-    has_segments = exists().where(TranscriptSegment.lesson_id == Lesson.id)
-    query = select(Lesson.id).where(
-        ~has_segments,
-        Lesson.video_url.is_not(None),
-        Lesson.extraction_status.is_distinct_from("processing"),
+def lessons_without_transcript(db, limit: int) -> List[int]:
+    """IDs of lessons with a video but no transcript, oldest first, skipping lessons a
+    transcript API already said have no captions."""
+    query = (
+        select(Lesson)
+        .where(
+            or_(Lesson.transcript.is_(None), Lesson.transcript == ""),
+            Lesson.video_url.is_not(None),
+            Lesson.extraction_status.is_distinct_from("processing"),
+        )
+        .order_by(Lesson.id)
     )
-    if not include_no_transcript:
-        query = query.where(Lesson.extraction_status.is_distinct_from("no_transcript"))
-    return list(db.scalars(query.order_by(Lesson.id).limit(limit)))
+    ids: List[int] = []
+    for lesson in db.scalars(query):
+        if not known_to_have_no_transcript(lesson):
+            ids.append(lesson.id)
+            if len(ids) >= limit:
+                break
+    return ids
 
 
 def backfill_transcripts(
-    limit: int = 50,
-    delay_seconds: float = 20.0,
-    stop_after_blocked: int = 3,
-    include_no_transcript: bool = False,
+    limit: int = 20,
+    delay_seconds: float = 75.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Dict[str, int]:
     """Fetch transcripts for up to ``limit`` lessons and return counts by outcome."""
     db = database.SessionLocal()
     try:
-        lesson_ids = lessons_without_segments(db, limit, include_no_transcript)
+        lesson_ids = lessons_without_transcript(db, limit)
     finally:
         db.close()
 
-    counts = {"completed": 0, "no_transcript": 0, "blocked": 0, "other": 0, "skipped": 0}
-    blocked_in_a_row = 0
+    counts = {"completed": 0, "no_transcript": 0, "quota": 0, "other": 0}
     logger.info("Transcript backfill: %d lessons to try", len(lesson_ids))
     for n, lesson_id in enumerate(lesson_ids):
         if n:
             sleep(delay_seconds)
-
         db = database.SessionLocal()
         try:
-            lesson = db.get(Lesson, lesson_id)
-            video_id = extract_video_id_from_url(lesson.video_url) if lesson else ""
-            if not video_id:
-                counts["skipped"] += 1
-                continue
-            # A fresh retry budget, so a blocked attempt is retried by the cron.
-            lesson.extraction_attempts = 0
-            db.commit()
-        finally:
-            db.close()
-
-        extract_video_task(video_id, lesson_id)
-
-        db = database.SessionLocal()
-        try:
-            lesson = db.get(Lesson, lesson_id)
-            status = lesson.extraction_status if lesson else None
-            error = (lesson.extraction_error or "") if lesson else ""
-        finally:
-            db.close()
-
-        if status in ("completed", "no_transcript"):
-            counts[status] += 1
-            blocked_in_a_row = 0
-        elif error.startswith("blocked"):
-            counts["blocked"] += 1
-            blocked_in_a_row += 1
-        else:
+            ensure_transcript(db, lesson_id)
+            counts["completed"] += 1
+            outcome = "completed"
+        except TranscriptUnavailable as exc:
+            outcome = (
+                "no_transcript" if exc.permanent else "quota" if exc.reason == "quota" else "other"
+            )
+            counts[outcome] += 1
+        except Exception:
+            logger.exception("Transcript backfill failed for lesson %s", lesson_id)
+            db.rollback()
+            outcome = "other"
             counts["other"] += 1
-            blocked_in_a_row = 0
-        logger.info("Transcript backfill: lesson %s -> %s", lesson_id, status)
-
-        if stop_after_blocked and blocked_in_a_row >= stop_after_blocked:
+        finally:
+            db.close()
+        logger.info("Transcript backfill: lesson %s -> %s", lesson_id, outcome)
+        if outcome == "quota":
             logger.warning(
-                "Transcript backfill stopped: YouTube blocked %d videos in a row. "
-                "Check the cookies file, then run it again.",
-                blocked_in_a_row,
+                "Transcript backfill stopped: the transcript APIs are out of quota "
+                "(monthly, or SerpApi's 50 an hour). Run it again later."
             )
             break
 
@@ -107,28 +95,12 @@ def backfill_transcripts(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--limit", type=int, default=50, help="most lessons to try (50)")
+    parser.add_argument("--limit", type=int, default=20, help="most lessons to try (20)")
     parser.add_argument(
-        "--delay", type=float, default=20.0, help="seconds to wait between videos (20)"
-    )
-    parser.add_argument(
-        "--stop-after-blocked",
-        type=int,
-        default=3,
-        help="stop after this many blocked videos in a row; 0 never stops (3)",
-    )
-    parser.add_argument(
-        "--include-no-transcript",
-        action="store_true",
-        help="also retry lessons already marked as having no captions",
+        "--delay", type=float, default=75.0, help="seconds to wait between videos (75)"
     )
     args = parser.parse_args()
-    backfill_transcripts(
-        limit=args.limit,
-        delay_seconds=args.delay,
-        stop_after_blocked=args.stop_after_blocked,
-        include_no_transcript=args.include_no_transcript,
-    )
+    backfill_transcripts(limit=args.limit, delay_seconds=args.delay)
 
 
 if __name__ == "__main__":
