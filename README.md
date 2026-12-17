@@ -177,6 +177,8 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `GUEST_DAILY_CAP` | Max guest demo accounts created per UTC day (all visitors). Counted in Redis; without Redis, guest creation answers 503 | `50` |
 | `GUEST_TTL_HOURS` | Guests and all their data are deleted this many hours after creation (by the `retry-extractions` cron, every 6 h) | `24` |
 | `GUEST_MAX_PLAYLIST_VIDEOS` | Videos kept from a guest's playlist import (each video may cost a Gemini call) | `15` |
+| `TRANSCRIPT_FETCH_DELAY_SECONDS` | Seconds between videos when imports and the retry cron fetch transcripts | `10` |
+| `TRANSCRIPT_STOP_AFTER_BLOCKED` | Stop a transcript run after this many videos blocked in a row; the rest wait for the retry cron (`0` = never stop) | `3` |
 | `LOG_FORMAT` | `json` for structured logs, anything else for text | `text` |
 | `LOG_LEVEL` | Python log level | `INFO` |
 

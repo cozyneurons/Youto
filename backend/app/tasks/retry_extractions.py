@@ -2,7 +2,7 @@ from fastapi import BackgroundTasks
 from app.services import database
 from app.models.lesson import Lesson
 from app.services.youtube_service import extract_video_id_from_url
-from app.tasks.extract_video import extract_video_task
+from app.tasks.extract_video import extract_videos_paced
 from app.utils.logger import logger
 
 
@@ -34,16 +34,19 @@ def retry_incomplete_extractions(background_tasks: BackgroundTasks):
             .all()
         )
 
-        count = 0
+        videos = []
         for lesson in lessons_to_retry:
             if lesson.video_url:
                 video_id = extract_video_id_from_url(lesson.video_url)
                 if video_id:
-                    background_tasks.add_task(extract_video_task, video_id, lesson.id)
-                    count += 1
+                    videos.append((video_id, lesson.id))
 
-        logger.info(f"Queued {count} lessons for retry extraction.")
-        return count
+        # One paced background run (not one task per lesson), so a retry wave doesn't
+        # burst YouTube and stops early when the cookies are dead.
+        if videos:
+            background_tasks.add_task(extract_videos_paced, videos)
+        logger.info(f"Queued {len(videos)} lessons for retry extraction.")
+        return len(videos)
     finally:
         db.close()
 

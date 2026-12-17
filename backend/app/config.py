@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     GUEST_DAILY_CAP: int = 50
     GUEST_TTL_HOURS: int = 24
     GUEST_MAX_PLAYLIST_VIDEOS: int = 15
+    # Pacing of background transcript fetches (playlist imports and the retry cron):
+    # seconds between videos, and how many videos YouTube may block in a row before
+    # the run stops and leaves the rest to the next retry (0 never stops).
+    TRANSCRIPT_FETCH_DELAY_SECONDS: float = 10.0
+    TRANSCRIPT_STOP_AFTER_BLOCKED: int = 3
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

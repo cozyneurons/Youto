@@ -2,6 +2,8 @@ import os
 
 # Relax production secret checks before app settings are first imported.
 os.environ.setdefault("APP_ENV", "test")
+# Background transcript fetches pause between videos; tests don't wait.
+os.environ.setdefault("TRANSCRIPT_FETCH_DELAY_SECONDS", "0")
 
 import pytest
 from fastapi.testclient import TestClient

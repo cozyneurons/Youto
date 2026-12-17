@@ -105,3 +105,70 @@ def extract_video_task(video_id: str, lesson_id: int):
             db.commit()
     finally:
         db.close()
+
+
+def extraction_outcome(lesson_id: int) -> str:
+    """How the last extraction of ``lesson_id`` went: ``completed``, ``no_transcript``,
+    ``blocked`` (YouTube refused; usually the cookies), ``missing`` or ``other``."""
+    from app.models.lesson import Lesson
+    from app.services.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        lesson = db.get(Lesson, lesson_id)
+        if lesson is None:
+            return "missing"
+        if lesson.extraction_status in ("completed", "no_transcript"):
+            return lesson.extraction_status
+        if (lesson.extraction_error or "").startswith("blocked"):
+            return "blocked"
+        return "other"
+    finally:
+        db.close()
+
+
+def extract_videos_paced(
+    videos,
+    delay_seconds: float | None = None,
+    stop_after_blocked: int | None = None,
+    sleep=None,
+) -> dict:
+    """Run ``extract_video_task`` for each ``(video_id, lesson_id)``, one at a time.
+
+    Waits ``delay_seconds`` between videos so YouTube sees a trickle rather than a
+    burst, and stops once ``stop_after_blocked`` videos in a row were blocked: the
+    cookies have almost certainly expired, and hammering on only risks the account.
+    Lessons not reached keep their status (``pending``) for the retry cron. Defaults
+    come from settings. Returns counts by outcome, plus ``not_started``.
+    """
+    import time
+
+    from app.config import settings
+    from app.utils.logger import logger
+
+    delay = settings.TRANSCRIPT_FETCH_DELAY_SECONDS if delay_seconds is None else delay_seconds
+    stop_after = (
+        settings.TRANSCRIPT_STOP_AFTER_BLOCKED if stop_after_blocked is None else stop_after_blocked
+    )
+    sleep = sleep or time.sleep
+    videos = list(videos)
+
+    counts = {"completed": 0, "no_transcript": 0, "blocked": 0, "other": 0, "not_started": 0}
+    blocked_in_a_row = 0
+    for n, (video_id, lesson_id) in enumerate(videos):
+        if n and delay > 0:
+            sleep(delay)
+        extract_video_task(video_id, lesson_id)
+        outcome = extraction_outcome(lesson_id)
+        counts[outcome if outcome in counts else "other"] += 1
+        blocked_in_a_row = blocked_in_a_row + 1 if outcome == "blocked" else 0
+        if stop_after and blocked_in_a_row >= stop_after:
+            counts["not_started"] = len(videos) - n - 1
+            logger.warning(
+                "Transcript fetching stopped: YouTube blocked %d videos in a row (check the "
+                "cookies file); %d left for the retry cron.",
+                blocked_in_a_row,
+                counts["not_started"],
+            )
+            break
+    return counts

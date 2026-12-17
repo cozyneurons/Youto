@@ -164,3 +164,8 @@
 - **No transcript**: the button is hidden and the card says a transcript is needed (POST returns 400 without calling Gemini).
 - **Guests**: one generated quiz each (`users.guest_quizzes_used`, same migration), refunded if generation fails; opening an already saved quiz doesn't count.
 - **Ops**: none. The deploy's migration step adds the columns; it uses the existing `GEMINI_API_KEY`.
+
+## 25. Paced Transcript Fetching on Import and Retry (2026-12-17)
+- **Issue**: a playlist import fetched every video's transcript back to back, and the retry cron queued one background task per lesson, so YouTube saw a burst of requests from one IP and one throwaway account. With expired cookies, every video was still tried and blocked (the backfill already paused 20 s and stopped after 3 blocked).
+- **Fix**: `extract_videos_paced` in `tasks/extract_video.py` runs the videos one at a time, waits `TRANSCRIPT_FETCH_DELAY_SECONDS` (default 10) between them, and stops after `TRANSCRIPT_STOP_AFTER_BLOCKED` (default 3, `0` = never) blocked in a row. Videos not reached stay `pending` and the 6-hourly retry cron picks them up. `import_playlist_task` and `retry_incomplete_extractions` (now one paced background run) both use it. A 50-video playlist now takes about 10–25 minutes to get all its transcripts.
+- **Ops**: none required; both settings are optional (`.env.example`, README env table).

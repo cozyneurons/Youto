@@ -464,7 +464,9 @@ def test_deleting_a_course_deletes_its_segments(task_db, db_session, test_user, 
 def test_retry_cron_parses_video_ids_from_playlist_urls(task_db, db_session, test_user):
     from app.tasks.retry_extractions import retry_incomplete_extractions
 
-    _lesson(db_session, test_user, extraction_status="pending_retry", extraction_attempts=1)
+    lesson = _lesson(
+        db_session, test_user, extraction_status="pending_retry", extraction_attempts=1
+    )
 
     class Tasks:
         added = []
@@ -474,7 +476,8 @@ def test_retry_cron_parses_video_ids_from_playlist_urls(task_db, db_session, tes
 
     tasks = Tasks()
     assert retry_incomplete_extractions(tasks) == 1
-    assert tasks.added[0][0] == VIDEO
+    # One paced run for all lessons, not a task per lesson.
+    assert tasks.added == [([(VIDEO, lesson.id)],)]
 
 
 # --- Backfill ------------------------------------------------------------------------
@@ -586,3 +589,119 @@ def test_retry_cron_reports_transcript_health(task_db, client, db_session, test_
         "completed_24h": 1,
         "cookies_need_replacing": False,
     }
+
+
+# --- Paced fetching (imports and the retry cron) ---------------------------------------
+
+
+def _fake_extract(monkeypatch, outcomes, calls):
+    """Stub extract_video_task: each call writes the next outcome onto the lesson."""
+    from app.tasks import extract_video
+
+    results = iter(outcomes)
+
+    def fake(video_id, lesson_id):
+        calls.append(lesson_id)
+        status, error = next(results)
+        db = TestingSessionLocal()
+        try:
+            lesson = db.get(Lesson, lesson_id)
+            lesson.extraction_status, lesson.extraction_error = status, error
+            db.commit()
+        finally:
+            db.close()
+
+    monkeypatch.setattr(extract_video, "extract_video_task", fake)
+
+
+BLOCKED = ("pending_retry", "blocked: The cookies file is not a signed-in YouTube session")
+
+
+def test_paced_fetching_waits_between_videos(task_db, db_session, test_user, monkeypatch):
+    from app.tasks.extract_video import extract_videos_paced
+
+    ids = [_lesson(db_session, test_user, order_index=i).id for i in range(3)]
+    calls, sleeps = [], []
+    _fake_extract(
+        monkeypatch, [("completed", None), ("no_transcript", "no_captions: x"), BLOCKED], calls
+    )
+    counts = extract_videos_paced(
+        [(VIDEO, i) for i in ids], delay_seconds=7, stop_after_blocked=3, sleep=sleeps.append
+    )
+    assert calls == ids
+    assert sleeps == [7, 7], "a pause between videos, none before the first"
+    assert counts == {
+        "completed": 1,
+        "no_transcript": 1,
+        "blocked": 1,
+        "other": 0,
+        "not_started": 0,
+    }
+
+
+def test_paced_fetching_stops_after_blocked_in_a_row(task_db, db_session, test_user, monkeypatch):
+    from app.tasks.extract_video import extract_videos_paced
+
+    ids = [_lesson(db_session, test_user, order_index=i).id for i in range(6)]
+    calls = []
+    # A success resets the streak; then three blocked in a row stop the run.
+    _fake_extract(monkeypatch, [BLOCKED, ("completed", None), BLOCKED, BLOCKED, BLOCKED], calls)
+    counts = extract_videos_paced(
+        [(VIDEO, i) for i in ids], delay_seconds=0, stop_after_blocked=3, sleep=lambda s: None
+    )
+    assert calls == ids[:5]
+    assert counts["blocked"] == 4
+    assert counts["not_started"] == 1
+    db_session.expire_all()
+    assert db_session.get(Lesson, ids[5]).extraction_status == "pending", "left for the cron"
+
+
+def test_paced_fetching_never_stops_when_disabled(task_db, db_session, test_user, monkeypatch):
+    from app.tasks.extract_video import extract_videos_paced
+
+    ids = [_lesson(db_session, test_user, order_index=i).id for i in range(4)]
+    calls = []
+    _fake_extract(monkeypatch, [BLOCKED] * 4, calls)
+    extract_videos_paced(
+        [(VIDEO, i) for i in ids], delay_seconds=0, stop_after_blocked=0, sleep=lambda s: None
+    )
+    assert calls == ids
+
+
+def test_import_fetches_transcripts_paced(monkeypatch):
+    from app.tasks import import_playlist as task_module
+
+    seen = {}
+
+    class FakeCourse:
+        id = 1
+
+    monkeypatch.setattr(
+        "app.services.playlist_import_service.import_playlist_into_course",
+        lambda db, course, url, max_videos=None: [("v1", 11), ("v2", 12)],
+    )
+    monkeypatch.setattr("app.services.redis_service.cache_curriculum", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "app.tasks.extract_video.extract_videos_paced", lambda videos: seen.setdefault("v", videos)
+    )
+
+    class FakeQuery:
+        def filter(self, *a):
+            return self
+
+        def first(self):
+            return FakeCourse()
+
+    class FakeDB:
+        def query(self, model):
+            return FakeQuery()
+
+        def commit(self):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("app.services.database.SessionLocal", FakeDB)
+    task_module.import_playlist_task(1, "https://www.youtube.com/playlist?list=PL1", "key")
+    assert seen["v"] == [("v1", 11), ("v2", 12)]
