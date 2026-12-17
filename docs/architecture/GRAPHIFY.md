@@ -16,8 +16,13 @@ your machine. No LLM, no API key, nothing is sent anywhere.
 | `graphify-out/graph.json` | ~2 MB | The full graph. All `graphify` query commands read this. |
 | `graphify-out/GRAPH_REPORT.md` | ~30 KB | Most-connected nodes, subsystems, surprising links, import cycles. |
 
-Not committed (`.gitignore`): `graph.html` (interactive viewer, ~2 MB, rebuild it locally),
+| `frontend/public/code-graph.html` | ~2 MB | Copy of the interactive viewer (`graph.html`). Vercel serves it at **https://youto.app/code-graph.html**, linked from the README. |
+
+Not committed (`.gitignore`): `graphify-out/graph.html` (the copy above is the committed one),
 `cache/`, `manifest.json`, `.graphify_*` state files.
+
+The viewer loads one script from unpkg (`vis-network@9.1.6`), and it shows only names and
+paths of code that is already public in this repo. No secrets or `.env` values are in it.
 
 `graph.json` is rewritten whole on every rebuild, so a big diff to it in a PR is expected.
 The `check-added-large-files` pre-commit hook skips it.
@@ -43,6 +48,7 @@ From the repo root:
 
 ```bash
 GRAPHIFY_BACKEND=none graphify update .
+cp graphify-out/graph.html frontend/public/code-graph.html   # refresh the public map
 ```
 
 `GRAPHIFY_BACKEND=none` guarantees no LLM backend is used even if an API key such as
@@ -69,7 +75,7 @@ graphify importers backend/app/services/youtube_service.py
 When a name is ambiguous (e.g. `Course` is a model, a TS type and test fixtures), the command
 lists the candidates with their ids; pass the id instead.
 
-Open `graphify-out/graph.html` in a browser (after a local rebuild) to explore it visually.
+Explore it visually at https://youto.app/code-graph.html, or open `frontend/public/code-graph.html` locally.
 
 ## Not included
 

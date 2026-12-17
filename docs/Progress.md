@@ -203,3 +203,7 @@
 - **How to rebuild and use**: `docs/architecture/GRAPHIFY.md`; agent rules in `CLAUDE.md`. Pre-commit's large-file and whitespace hooks skip `graphify-out/`; `graph.html` and caches are gitignored.
 - **Spotted on the way**: an import cycle between `services/transcript_providers.py` and `services/youtube_service.py`.
 - **Ops**: none. No app code changed.
+
+## 32. Public Code Map (2026-12-17)
+- The interactive code graph is now served by the frontend at `https://youto.app/code-graph.html` (file `frontend/public/code-graph.html`, ~2 MB, not part of the app bundle) and linked from the README, so anyone viewing the repo can open it in one click. Graph data refreshed from the latest `main`. Rebuild steps: `docs/architecture/GRAPHIFY.md`.
+- **Ops**: none.

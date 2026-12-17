@@ -189,6 +189,7 @@ Frontend (`frontend/.env`, or Vercel env vars): `VITE_API_URL` (backend base URL
 ## Architecture & Documentation
 
 - **Architecture**: [Frontend](./docs/architecture/Yt-Cr-Frontend.md), [Backend](./docs/architecture/Yt-Cr-Backend.md), [System](./docs/architecture/Yt-Cr-System.md), and [v2 Plan](./docs/architecture/Yt-Cr-v2.md)
+- **Code map**: [Open the interactive code graph](https://youto.app/code-graph.html) (every file and function, and how they connect; built with [Graphify](./docs/architecture/GRAPHIFY.md))
 - **Deployment**: [Production Guide](./docs/deployment/PRODUCTION_GUIDE.md)
 - **SDLC Roadmap & Checklist**: [SDLC Setup](./docs/SDLC_SETUP.md)
 - **Engineering Suggestions**: [Suggestions](./docs/SUGGESTIONS.md)

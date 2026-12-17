@@ -1,7 +1,7 @@
 # Graph Report - Youto  (2026-12-17)
 
 ## Corpus Check
-- 246 files · ~109,011 words
+- 246 files · ~109,670 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 19 file(s) not represented in the graph (top: (none) 12, .example 4, .ini 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `250128d0`
+- Built from commit: `09ca19ad`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -616,7 +616,7 @@ Nodes (4): environment, APP_ENV, DATABASE_URL, REDIS_URL
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `User` connect `User` to `guest_service.py`, `test_quiz.py`, `main.py`, `courses.py`, `test_email_auth.py`, `Lesson`, `account_service.py`, `auth_service.py`, `test_p1_correctness.py`, `summary_service.py`, `issue_tokens`, `auth.py`, `test_course_access.py`, `test_auth_hardening.py`, `test_google_oauth.py`, `refresh_token`, `test_guest.py`, `recommend`, `_used`, `get_notifications`, `_ago`, `get_me`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+  _High betweenness centrality (0.049) - this node is a cross-community bridge._
 - **Are the 68 inferred relationships involving `User` (e.g. with `get_current_user()` and `get_me()`) actually correct?**
   _`User` has 68 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `youto-backend` to the rest of the system?**
@@ -624,7 +624,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `AgentDock.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.05627705627705628 - nodes in this community are weakly interconnected._
 - **Why does `Lesson` connect `Lesson` to `test_p1_correctness.py`, `guest_service.py`, `summary_service.py`, `User`, `transcript_service.py`, `test_quiz.py`, `courses.py`, `test_course_access.py`, `test_rate_limit.py`, `test_recommendations.py`, `test_check_overdue.py`, `test_connection_release.py`, `test_guest.py`, `_used`, `youtube_service.py`, `import_playlist_into_course`, `test_transcripts.py`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Are the 31 inferred relationships involving `Lesson` (e.g. with `get_course_friends()` and `get_course_lessons()`) actually correct?**
   _`Lesson` has 31 INFERRED edges - model-reasoned connections that need verification._
 - **Should `guest_service.py` be split into smaller, more focused modules?**
