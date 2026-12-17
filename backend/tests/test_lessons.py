@@ -51,3 +51,15 @@ def test_generate_summary_fallback_to_description(auth_client, db_session, test_
     resp = auth_client.post(f"/api/lessons/{lesson_id}/generate-summary")
     assert resp.status_code == 200
     assert resp.json()["summary"] == "Mocked AI Summary from Description"
+
+
+def test_summaries_are_always_written_in_english(monkeypatch):
+    from app.services import llm_service
+
+    prompts = []
+    monkeypatch.setattr(llm_service, "_gemini_ready", True)
+    monkeypatch.setattr(llm_service, "call_gemini", lambda prompt: prompts.append(prompt) or "ok")
+    llm_service.generate_summary(transcript="Hola, hoy aprendemos sobre la fotosíntesis. " * 3)
+    llm_service.generate_summary(title="Clase uno", description="Una descripción bastante larga.")
+    assert len(prompts) == 2
+    assert all("in English, even when" in p for p in prompts)

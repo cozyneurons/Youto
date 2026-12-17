@@ -25,13 +25,15 @@ else:
 SUMMARY_PROMPT = (
     "You are a helpful assistant. Summarize the following YouTube video transcript "
     "in 3–5 clear, informative sentences. Focus on the key concepts and takeaways. "
-    "Be concise and avoid filler phrases.\n\nTranscript:\n{transcript}"
+    "Be concise and avoid filler phrases. Always write the summary in English, even when "
+    "the transcript is in another language.\n\nTranscript:\n{transcript}"
 )
 
 METADATA_SUMMARY_PROMPT = (
     "You are an expert educational tutor. A full transcript is unavailable for this video, "
     "so summarize the lesson concepts and key takeaways in 3–5 clear, informative sentences based on "
-    "the video title and detailed overview below. Focus on what the student will learn.\n\n"
+    "the video title and detailed overview below. Focus on what the student will learn. "
+    "Always write in English, even when the title or overview is in another language.\n\n"
     "Lesson Title: {title}\n"
     "Video Overview / Description:\n{description}"
 )

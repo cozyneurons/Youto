@@ -172,3 +172,6 @@
 - **Backfill**: `python -m app.tasks.backfill_transcripts --limit 20` (default delay 75 s, under SerpApi's hourly cap) stops when the quota runs out.
 - **Removed**: the cookies file support (`youtube_cookies.py`, `YOUTUBE_COOKIES_PATH`, the `secrets` mount and deploy step, the cookie-expiry alert in `scheduled-jobs.yml`, `docs/deployment/YOUTUBE_COOKIES.md`), the direct yt-dlp / youtube-transcript-api caption fetchers, and the `youtube-transcript-api` dependency.
 - **Ops**: add `SERPAPI_API_KEY` and `SUPADATA_API_KEY` to the server `.env` (PRODUCTION_GUIDE §15). Optional cleanup afterwards: `rm -rf ~/youto/secrets`.
+
+## 26. Quiz and Summaries Always in English (2026-12-17)
+- The quiz prompt used to ask Gemini to write in the transcript's language, and the summary prompts didn't say. Both now tell Gemini to write in English, translating ideas from non-English videos. Quizzes and summaries saved before this keep their language; "New quiz" rewrites a quiz.

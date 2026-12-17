@@ -84,6 +84,7 @@ def test_generate_quiz_sends_transcript_with_json_schema(
     assert "photosynthesis turns light into sugar" in call["prompt"]
     assert "Photosynthesis" in call["prompt"]
     assert call["config"]["response_mime_type"] == "application/json"
+    assert "in English, even when the transcript is in another language" in call["prompt"]
     assert "questions" in call["config"]["response_schema"]["properties"]
 
 
