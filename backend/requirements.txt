@@ -19,7 +19,7 @@ bcrypt==4.0.1
 python-multipart==0.0.31
 
 # Caching
-redis==5.0.6
+redis==8.2.1
 
 # Async tasks
 # (Removed Celery)
