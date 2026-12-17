@@ -88,7 +88,7 @@ Run what CI (`.github/workflows/test.yml`) runs for every side you touched:
 `graphify-out/graph.json` is a committed knowledge graph of the code (see `docs/architecture/GRAPHIFY.md`).
 - For "where is X / who calls X / how do A and B connect", query the graph before grepping or reading files: `graphify explain "X"`, `graphify callers X`, `graphify path "A" "B"`, `graphify query "<question>"`. Then read only the lines it points to. If `graphify` isn't installed, prefix with `uvx --from 'graphifyy==0.9.130'`.
 - `graphify-out/GRAPH_REPORT.md` is the architecture overview (hubs, subsystems, import cycles).
-- Rebuild after code changes with `GRAPHIFY_BACKEND=none graphify update .` (local, no LLM, no API cost) and commit the result. A large `graph.json` diff is expected.
+- Rebuild after code changes with `GRAPHIFY_BACKEND=none graphify update .` (local, no LLM, no API cost), then `cp graphify-out/graph.html frontend/public/code-graph.html` (public map at `youto.app/code-graph.html`), and commit the result. A large `graph.json` diff is expected.
 
 ## Gotchas
 - Dev compose hardcodes Postgres `postgres/postgres`. Root `.env` `POSTGRES_*` values only apply to `docker-compose.prod.yml`.
