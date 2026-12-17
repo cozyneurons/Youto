@@ -84,6 +84,12 @@ Run what CI (`.github/workflows/test.yml`) runs for every side you touched:
 - When behaviour, APIs, env vars or ops change, update `README.md` / `docs/` and add a dated entry to `docs/Progress.md`.
 - Merging to `main` triggers `build-and-deploy.yml` (tests → build → Trivy gate → GHCR push → migrate → EC2 deploy → health check with auto-rollback), so treat merges as releases. Roll back by running that workflow manually with an earlier commit SHA as `image_tag`.
 
+## Code graph (Graphify)
+`graphify-out/graph.json` is a committed knowledge graph of the code (see `docs/architecture/GRAPHIFY.md`).
+- For "where is X / who calls X / how do A and B connect", query the graph before grepping or reading files: `graphify explain "X"`, `graphify callers X`, `graphify path "A" "B"`, `graphify query "<question>"`. Then read only the lines it points to. If `graphify` isn't installed, prefix with `uvx --from 'graphifyy==0.9.130'`.
+- `graphify-out/GRAPH_REPORT.md` is the architecture overview (hubs, subsystems, import cycles).
+- Rebuild after code changes with `GRAPHIFY_BACKEND=none graphify update .` (local, no LLM, no API cost) and commit the result. A large `graph.json` diff is expected.
+
 ## Gotchas
 - Dev compose hardcodes Postgres `postgres/postgres`. Root `.env` `POSTGRES_*` values only apply to `docker-compose.prod.yml`.
 - `make test` defaults to SQLite while CI uses Postgres 16, so Postgres-only SQL can pass locally and fail in CI.

@@ -80,3 +80,10 @@ devops.md
 cookies*.txt
 *cookies*.txt
 secrets/
+
+# Graphify code graph: commit graph.json + GRAPH_REPORT.md only (see docs/architecture/GRAPHIFY.md)
+graphify-out/cache/
+graphify-out/manifest.json
+graphify-out/.graphify_*
+graphify-out/graph.html
+graphify-out/wiki/

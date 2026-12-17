@@ -4,13 +4,16 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
+        exclude: ^graphify-out/
       - id: end-of-file-fixer
+        exclude: ^graphify-out/
       - id: check-yaml
       - id: check-json
         exclude: ^frontend/tsconfig.*\.json$
       - id: check-merge-conflict
       - id: check-added-large-files
         args: ["--maxkb=1000"]
+        exclude: ^graphify-out/graph\.json$
       - id: detect-private-key
 
   # Secret scanning (prevents accidental credential commits)
