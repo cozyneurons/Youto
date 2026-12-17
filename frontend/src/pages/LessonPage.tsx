@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import VideoPlayer from "../components/video/VideoPlayer";
 import NotesPanel from "../components/video/NotesPanel";
+import QuizPanel from "../components/video/QuizPanel";
 import Loading from "../components/common/Loading";
 import { courseService } from "../services/courseService";
 import { useProgress } from "../hooks/useProgress";
@@ -171,6 +172,7 @@ export default function LessonPage() {
               )}
             </p>
           </div>
+          <QuizPanel key={lesson.id} lessonId={lesson.id} />
         </div>
         <div className="lesson-sidebar">
           <div className="sidebar-tabs">

@@ -7,6 +7,7 @@ const HEADLINES: Record<GuestFeature, string> = {
   import: "That was your free playlist import",
   summary: "That was your free AI summary",
   recommendation: "That was your free recommendation",
+  quiz: "That was your free AI quiz",
 };
 
 /** Asks a demo visitor to sign up once a free feature is used up (403 guest_limit). */
@@ -42,7 +43,7 @@ export default function SignupPromptModal() {
           </Heading>
           <p className="mt-3 text-[0.95rem] leading-relaxed text-neo-ink/80">
             Create a free account to keep going. Accounts get full access to playlist imports, AI
-            summaries, recommendations and notes.
+            summaries, quizzes, recommendations and notes.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <button

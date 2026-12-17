@@ -17,6 +17,8 @@ class Lesson(Base):
     transcript_language = Column(String(16), nullable=True)  # e.g. "en"
     transcript_is_generated = Column(Boolean, nullable=True)  # YouTube's automatic captions
     summary = Column(Text)  # Gemini-generated summary
+    quiz = Column(Text, nullable=True)  # Gemini-generated quiz, JSON (see quiz_service)
+    quiz_generated_at = Column(DateTime, nullable=True)
     phase = Column(String)  # Groq-generated course phase name
     extraction_status = Column(
         String, default="pending"

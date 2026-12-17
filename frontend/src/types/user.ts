@@ -23,4 +23,4 @@ export interface MessageResponse {
 }
 
 /** Features a demo (guest) account may use once. */
-export type GuestFeature = "import" | "summary" | "recommendation";
+export type GuestFeature = "import" | "summary" | "recommendation" | "quiz";
