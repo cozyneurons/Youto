@@ -373,8 +373,8 @@ Google sign-in:
 Guest demo:
 POST /api/auth/guest -> 201 tokens for a fresh guest (global GUEST_DAILY_CAP per
 UTC day in Redis; 429 guest_cap, 503 without Redis). One playlist import (max
-GUEST_MAX_PLAYLIST_VIDEOS videos), one AI summary and one uncached recommendation,
-then 403 {"code": "guest_limit", "feature": ...}. Failed work is refunded. Guests
+GUEST_MAX_PLAYLIST_VIDEOS videos), one AI summary, one generated AI quiz and one
+uncached recommendation, then 403 {"code": "guest_limit", "feature": ...}. Failed work is refunded. Guests
 are deleted with all their data after GUEST_TTL_HOURS by /api/cron/retry-extractions.
 
 Protected Routes:

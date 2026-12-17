@@ -10,7 +10,8 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 - **AI Quizzes**: Each lesson can generate a 10-question multiple-choice quiz from its transcript with Gemini (JSON output against a fixed schema). Questions appear one at a time with right/wrong feedback and an explanation, then a score. Quizzes are saved per lesson, so Gemini runs once per video; generation is limited to 10 per user per hour.
 - **Google OAuth Authentication**: Seamless, one-click sign-in and auto-signup using Google OAuth, integrated directly into the frontend and verified securely on the backend via Google's `userinfo` endpoint.
 - **Email & Password Accounts**: Sign up with email and password; the account works once the email is verified, with password reset by email. A Google sign-in for an unverified email takes the account over and discards its password.
-- **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary, one AI quiz and one course recommendation per guest. Guest accounts are deleted after 24 hours.
+- **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary, one AI quiz and one course recommendation per guest (imports keep the first 15 videos). Guest accounts are deleted after 24 hours.
+- **Guided Tour**: First-time visitors get a 7-step tour of the home page; the navbar's Tour button replays it.
 - **Transcripts on Demand**: Transcripts (with timestamps) come from SerpApi, with Supadata as the backup, both on free tiers. They are fetched only when a quiz or summary needs one and then saved. Video metadata comes from yt-dlp and the YouTube Data API v3.
 - **Curvy Path UI**: Visualize your course progress along a beautifully animated, winding SVG path. The dotted line dynamically turns green up to your currently active video!
 - **Course Discovery**: Find new courses with sentiment analysis backed by historical Reddit data (Arctic Shift / PullPush).
@@ -190,6 +191,7 @@ Frontend (`frontend/.env`, or Vercel env vars): `VITE_API_URL` (backend base URL
 - **Deployment**: [Production Guide](./docs/deployment/PRODUCTION_GUIDE.md)
 - **SDLC Roadmap & Checklist**: [SDLC Setup](./docs/SDLC_SETUP.md)
 - **Engineering Suggestions**: [Suggestions](./docs/SUGGESTIONS.md)
+- **Product**: [Guest demo rules](./docs/product/GUEST_DEMO.md), [Guided tour](./docs/product/GUIDED_TOUR.md), [AI agent plan](./docs/product/AI_AGENT.md)
 - **Contributing & Security**: [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md)
 - **Changelog / Progress**: [Progress](./docs/Progress.md)
 
