@@ -1,13 +1,13 @@
 # The AI mascot
 
-Status: **built** (December 2026). It's the one visible face of Youto's AI: a glossy red sphere with two eyes that rests in the corner, watches your cursor, and flies to whichever AI feature is working. The wider plan for AI features is in [AI_AGENT.md](./AI_AGENT.md).
+Status: **built** (December 2026). It's the one visible face of Youto's AI: a glossy purple sphere with two eyes that rests in the corner, watches your cursor, and flies to whichever AI feature is working. The wider plan for AI features is in [AI_AGENT.md](./AI_AGENT.md).
 
 ![The mascot's five moods: idle, wave, thinking, happy, sad](./img/ai-mascot-moods.png)
 
 ## Look
 A simple sphere in the spirit of the Grok bot logo, drawn as one inline SVG (`viewBox 0 0 100 100`), no image files or new dependencies. (The first version, PR 61, was a small robot; it was replaced by this sphere the same day.)
 
-- **Body**: a sphere in Youto red `#d75d35` (the red of "Rabbit Hole" on the home page), shaded with a radial gradient from `#ef8a5f` to `#a9431f`, a soft white gloss on the top left, a 3.5 px ink outline and a hard ink drop shadow like the rest of the neo-brutalist UI.
+- **Body**: a sphere in the site's purple `#b99cff` (`neo-purple`), picked from five palette options, shaded with a radial gradient from `#d2bfff` to `#907ac7`, a soft white gloss on the top left, a 3.5 px ink outline and a hard ink drop shadow like the rest of the neo-brutalist UI.
 - **Face**: just two cream (`#fffdf8`) pill-shaped eyes. They roam the whole sphere together, so it can look in any direction.
 - **Size**: 68 px on desktop, 56 px under 640 px wide.
 

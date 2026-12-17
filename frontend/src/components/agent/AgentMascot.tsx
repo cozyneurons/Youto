@@ -2,10 +2,10 @@ import { useEffect, useId, useRef } from "react";
 import type { AgentMood } from "../../store/agentStore";
 import { pupilOffset, type Point } from "./agentGeometry";
 
-/** Youto red (the "Rabbit Hole" headline on the home page) with a lighter and a darker shade. */
-export const AGENT_RED = "#d75d35";
-const RED_LIGHT = "#ef8a5f";
-const RED_DARK = "#a9431f";
+/** The site's purple (`neo-purple`) with a lighter and a darker shade for the sphere. */
+export const AGENT_PURPLE = "#b99cff";
+const PURPLE_LIGHT = "#d2bfff";
+const PURPLE_DARK = "#907ac7";
 const INK = "#171717";
 const EYE = "#fffdf8";
 
@@ -31,7 +31,7 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * Youto's AI mascot: a glossy red sphere with two pill-shaped eyes. The eyes roam the whole
+ * Youto's AI mascot: a glossy purple sphere with two pill-shaped eyes. The eyes roam the whole
  * face to follow the cursor (or `lookAt`), it blinks, and the eyes change with `mood`.
  * Purely decorative: the button around it carries the label.
  */
@@ -119,9 +119,9 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
     >
       <defs>
         <radialGradient id={gradientId} cx="36%" cy="30%" r="75%">
-          <stop offset="0%" stopColor={RED_LIGHT} />
-          <stop offset="55%" stopColor={AGENT_RED} />
-          <stop offset="100%" stopColor={RED_DARK} />
+          <stop offset="0%" stopColor={PURPLE_LIGHT} />
+          <stop offset="55%" stopColor={AGENT_PURPLE} />
+          <stop offset="100%" stopColor={PURPLE_DARK} />
         </radialGradient>
       </defs>
 
@@ -142,7 +142,7 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
           ry="6.5"
           transform="rotate(-32 33 24)"
           fill="#fff"
-          fillOpacity="0.32"
+          fillOpacity="0.4"
         />
 
         {/* Eyes */}

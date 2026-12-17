@@ -195,5 +195,5 @@
 - **Ops**: none.
 
 ## 30. AI Mascot Restyled as a Sphere (2026-12-17)
-- The mascot is now a simple glossy sphere in Youto red with two pill-shaped eyes (in the style of the Grok bot logo, as asked), instead of the robot with a face screen and antenna. The eyes roam the whole sphere to follow the cursor. Moods stay: a wiggle to say hello, looking around while the AI works, `^ ^` when done, slanted eyes and a sweat drop on failure. Behaviour, placement and code paths are unchanged. Details: `docs/product/AI_MASCOT.md`.
+- The mascot is now a simple glossy sphere in the site's purple (`#b99cff`, picked from five palette colours) with two white pill-shaped eyes (in the style of the Grok bot logo, as asked), instead of the robot with a face screen and antenna. The eyes roam the whole sphere to follow the cursor. Moods stay: a wiggle to say hello, looking around while the AI works, `^ ^` when done, slanted eyes and a sweat drop on failure. Behaviour, placement and code paths are unchanged. Details: `docs/product/AI_MASCOT.md`.
 - **Ops**: none.
