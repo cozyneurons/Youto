@@ -119,7 +119,6 @@ type Filter = "all" | "distraction" | "blocker" | "failure";
 export default function HomePage() {
   const [selectedId, setSelectedId] = useState(1);
   const [filter, setFilter] = useState<Filter>("all");
-  const [dreamMode, setDreamMode] = useState(true);
   const demo = useStartDemo();
   // The demo is for visitors (and guests coming back to it), not for signed-in members.
   const showDemo = useAuthStore((s) => !s.isAuthenticated || !!s.user?.is_guest);
@@ -137,8 +136,6 @@ export default function HomePage() {
     }
   };
 
-  const handleDream = () => setDreamMode((d) => !d);
-
   useEffect(() => {
     // auditTimer holds an interval id, not a DOM node, so the cleanup must read the latest value.
     const timer = auditTimer;
@@ -147,22 +144,15 @@ export default function HomePage() {
     };
   }, []);
 
-  const heroTitle = dreamMode ? (
+  const heroTitle = (
     <>
       Down the <span>Rabbit Hole</span>
     </>
-  ) : (
-    <>
-      YouTube to <span>Structured Course</span>
-    </>
   );
-  const heroDesc = dreamMode
-    ? "Hours lost to the algorithm. Countless recommended videos watched. Zero original goals accomplished. Welcome to the doomscrolling state."
-    : "A routine tutorial search became a three-hour rabbit hole involving cat videos, clickbait, and one extremely persuasive algorithm.";
-  const eyebrow = dreamMode
-    ? "Algorithm Hypothesis · The Doomscrolling State"
-    : "Youto Operations · Conversion Postmortem";
-  const symbolLabel = dreamMode ? "Focus status: LOST" : "Learning overdue";
+  const heroDesc =
+    "Hours lost to the algorithm. Countless recommended videos watched. Zero original goals accomplished. Welcome to the doomscrolling state.";
+  const eyebrow = "Algorithm Hypothesis · The Doomscrolling State";
+  const symbolLabel = "Focus status: LOST";
 
   return (
     <>
@@ -277,7 +267,7 @@ export default function HomePage() {
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;}}
       `}</style>
 
-      <div className={`hp2${dreamMode ? " dream" : ""}`}>
+      <div className="hp2 dream">
         <main className="hp2-shell">
           {/* ── hero ── */}
           <header className="hp2-hero hp2-card" data-tour="hero">
@@ -303,15 +293,6 @@ export default function HomePage() {
                         : "Try the demo"}
                   </button>
                 )}
-                <button
-                  className="hp2-btn-secondary"
-                  onClick={handleDream}
-                  aria-pressed={dreamMode}
-                  type="button"
-                  data-tour="doomscroll"
-                >
-                  Doomscroll Mode: {dreamMode ? "ON" : "OFF"}
-                </button>
               </div>
               {demo.error && (
                 <p
@@ -1499,14 +1480,7 @@ export default function HomePage() {
             <div className="hp2-section-head">
               <div>
                 <p className="hp2-eyebrow">Incident registry</p>
-                <h2
-                  style={{
-                    color: dreamMode ? "var(--accent-hover)" : "inherit",
-                    transition: "color 0.3s",
-                  }}
-                >
-                  Where the journey went wrong
-                </h2>
+                <h2 className="text-[var(--accent-hover)]">Where the journey went wrong</h2>
               </div>
               <div className="hp2-filters" aria-label="Incident filters">
                 {(["all", "distraction", "blocker", "failure"] as Filter[]).map((f) => (
@@ -1573,7 +1547,7 @@ export default function HomePage() {
                 <h3>{selected.title}</h3>
                 <div className="hp2-detail-block">
                   <span>What happened</span>
-                  <p>{dreamMode ? `Algorithm Trap: ${selected.issue}` : selected.issue}</p>
+                  <p>Algorithm Trap: {selected.issue}</p>
                 </div>
                 <div className="hp2-detail-block">
                   <span>What should have been done</span>

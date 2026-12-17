@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { useUIStore } from "../../store/uiStore";
+import { ls } from "../../utils/localStorage";
 import { hasSeenTour, markTourSeen } from "../../utils/tourStorage";
 import { TOUR_STEPS, type TourStep } from "./tourSteps";
 
@@ -11,8 +13,8 @@ const GAP = 16;
 const CARD_WIDTH = 360;
 /** Below this width the tip card sits at the bottom of the screen. */
 const MOBILE_BREAKPOINT = 640;
-/** Wait for the page to settle before starting on a first visit. */
-const AUTO_START_DELAY_MS = 700;
+/** Wait for the page to settle before offering the tour on a first visit. */
+const OFFER_DELAY_MS = 700;
 
 interface Box {
   top: number;
@@ -73,16 +75,18 @@ function cardPosition(box: Box, cardHeight: number, vw: number, vh: number) {
 }
 
 /**
- * First-visit guided tour of the home page. The page is dimmed and blurred except for
- * one element, which gets a dotted outline and a pointer; a tip card says "Step N/M"
- * with Back, Next and Skip. It starts once per browser (localStorage) and the navbar's
- * Tour button replays it.
+ * Guided tour of the home page. The page is dimmed and blurred except for one element,
+ * which gets a dotted outline and a pointer; a tip card says "Step N/M" with Back, Next
+ * and Skip. A first-time, signed-out visitor is asked once whether they want it (the
+ * question is remembered in localStorage, so a refresh doesn't ask again); anyone can
+ * replay it from the navbar's Tour button.
  */
 export default function GuidedTour() {
   const isOpen = useUIStore((s) => s.tourOpen);
   const startTour = useUIStore((s) => s.startTour);
   const closeTour = useUIStore((s) => s.closeTour);
 
+  const [offerOpen, setOfferOpen] = useState(false);
   const [steps, setSteps] = useState<ResolvedStep[]>([]);
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
@@ -92,12 +96,21 @@ export default function GuidedTour() {
   const nextRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  // First visit: start on our own, once.
+  // First visit by someone who isn't signed in: offer the tour, once ever.
   useEffect(() => {
-    if (hasSeenTour()) return;
-    const id = window.setTimeout(startTour, AUTO_START_DELAY_MS);
+    if (hasSeenTour() || ls.getToken()) return;
+    const id = window.setTimeout(() => {
+      if (ls.getToken()) return;
+      markTourSeen();
+      setOfferOpen(true);
+    }, OFFER_DELAY_MS);
     return () => window.clearTimeout(id);
-  }, [startTour]);
+  }, []);
+
+  const acceptOffer = () => {
+    setOfferOpen(false);
+    startTour();
+  };
 
   const finish = useCallback(() => {
     markTourSeen();
@@ -201,7 +214,47 @@ export default function GuidedTour() {
     return () => document.removeEventListener("keydown", onKey);
   }, [step, next, back, finish]);
 
-  if (!step || !box) return null;
+  if (!step || !box) {
+    return (
+      <ModalOverlay
+        isOpen={offerOpen}
+        onOpenChange={(open) => {
+          if (!open) setOfferOpen(false);
+        }}
+        isDismissable
+        className="fixed inset-0 z-[300] flex items-center justify-center bg-neo-ink/55 p-4 backdrop-blur-[3px]"
+      >
+        <Modal className="w-full max-w-[420px] outline-none">
+          <Dialog className="relative rounded-[22px] border-3 border-neo-ink bg-neo-surface p-7 text-neo-ink shadow-neo-lg outline-none">
+            <span
+              aria-hidden="true"
+              className="absolute -right-3 -top-4 rotate-6 rounded-full border-3 border-neo-ink bg-neo-yellow px-3 py-1 font-mono text-[0.7rem] font-medium uppercase tracking-[0.08em] shadow-neo"
+            >
+              1 minute
+            </span>
+            <p className="mb-2 font-mono text-xs uppercase tracking-[0.08em] text-neo-ink/70">
+              First time here?
+            </p>
+            <Heading slot="title" className="text-2xl font-bold leading-tight tracking-[-0.03em]">
+              Want a quick tour of Youto?
+            </Heading>
+            <p className="mt-3 text-[0.95rem] leading-relaxed text-neo-ink/80">
+              We'll point out the {TOUR_STEPS.length} things worth knowing, one at a time. You can
+              replay it later from the Tour button.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <button type="button" className="btn btn-primary flex-1" onClick={acceptOffer}>
+                Show me around
+              </button>
+              <button type="button" className="btn flex-1" onClick={() => setOfferOpen(false)}>
+                Not now
+              </button>
+            </div>
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+    );
+  }
 
   const { vw, vh } = viewport;
   const isMobile = vw < MOBILE_BREAKPOINT;

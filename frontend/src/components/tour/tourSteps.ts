@@ -31,11 +31,6 @@ export const TOUR_STEPS: TourStep[] = [
     body: "Discover a course, or try the demo with no sign-up: one playlist import, one AI summary, one AI quiz and one recommendation.",
   },
   {
-    target: "doomscroll",
-    title: "Doomscroll mode",
-    body: "Flip this to switch the page between its dark and light look.",
-  },
-  {
     target: "account",
     title: "Your account",
     body: "Log in or sign up free here. Your account keeps your courses, notes and quiz scores.",
