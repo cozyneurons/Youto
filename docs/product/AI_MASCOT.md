@@ -1,32 +1,30 @@
 # The AI mascot
 
-Status: **built** (December 2026). It's the one visible face of Youto's AI: a small red robot that rests in the corner, watches your cursor, and flies to whichever AI feature is working. The wider plan for AI features is in [AI_AGENT.md](./AI_AGENT.md).
+Status: **built** (December 2026). It's the one visible face of Youto's AI: a glossy purple sphere with two eyes that rests in the corner, watches your cursor, and flies to whichever AI feature is working. The wider plan for AI features is in [AI_AGENT.md](./AI_AGENT.md).
 
 ![The mascot's five moods: idle, wave, thinking, happy, sad](./img/ai-mascot-moods.png)
 
 ## Look
-An original character, drawn as one inline SVG (`viewBox 0 0 100 100`), no image files or new dependencies.
+A simple sphere in the spirit of the Grok bot logo, drawn as one inline SVG (`viewBox 0 0 100 100`), no image files or new dependencies. (The first version, PR 61, was a small robot; it was replaced by this sphere the same day.)
 
-- **Body**: a rounded square in Youto red `#d75d35` (the red of "Rabbit Hole" on the home page), 3.5 px ink outline, a white shine on the top left, a hard ink drop shadow like the rest of the neo-brutalist UI.
-- **Face**: a cream screen (`#fffdf8`) with two big ink eyes, each with a white highlight, pink cheeks and a small mouth.
-- **Antenna**: a yellow bulb with an ink play triangle, the Youto logo shape.
-- **Arms and feet**: little stubs; the right arm waves.
+- **Body**: a sphere in the site's purple `#b99cff` (`neo-purple`), picked from five palette options, shaded with a radial gradient from `#d2bfff` to `#907ac7`, a soft white gloss on the top left, a 3.5 px ink outline and a hard ink drop shadow like the rest of the neo-brutalist UI.
+- **Face**: just two cream (`#fffdf8`) pill-shaped eyes. They roam the whole sphere together, so it can look in any direction.
 - **Size**: 68 px on desktop, 56 px under 640 px wide.
 
 | Mood | When | Face |
 |---|---|---|
-| `idle` | Resting, or showing a tour step | Smile; eyes follow the cursor (or the element it's showing); blinks every few seconds; gently floats |
-| `wave` | Next to the first-visit tour offer | Idle face, right arm waves |
-| `thinking` | An AI call is running | Flat mouth, eyes look around, the bulb glows, three thought dots pop in turn |
-| `happy` | The AI call worked, or the tour was finished | `^ ^` eyes, open smile, waves and hops twice |
-| `sad` | The AI call failed | Worried brows, small frown, a sweat drop, a slight droop |
+| `idle` | Resting, or showing a tour step | Eyes follow the cursor (or the element it's showing); blinks every few seconds; gently floats |
+| `wave` | Next to the first-visit tour offer | Idle eyes, a friendly wiggle |
+| `thinking` | An AI call is running | Eyes look around, the sphere breathes, three thought dots pop in turn |
+| `happy` | The AI call worked, or the tour was finished | `^ ^` eyes, hops twice |
+| `sad` | The AI call failed | Short slanted eyes looking down, a sweat drop, a slight droop |
 
 ## Where it is
 - Bottom right on every page except log in, sign up, verify email, forgot password and reset password.
 - It sits above the page and the navbar (z 150), under the sign-up prompt (z 200), and above the tour's dimmed layer while it's guiding (z 302).
 
 ## What it does
-- **Eyes follow the cursor** anywhere on the page (on touch screens, the last tap). The eyes stay inside the face screen and move less when the cursor is right on top of it.
+- **Eyes follow the cursor** anywhere on the page (on touch screens, the last tap). The eyes stay on the sphere and move less when the cursor is right on top of it.
 - **Drag it anywhere**. A press that moves less than 5 px counts as a click. Where you leave it is remembered per browser (`localStorage["youto_agent_spot_v1"]`, saved as the distance from the bottom-right corner, so it stays put when the window resizes). It's always kept on screen.
 - **Click it** for a speech bubble:
   - On a lesson page it asks "What shall we do with this video?" with **Summarise this video** and, when the video has captions, **Write me a quiz** (or **Quiz me on this video** once a quiz exists).
@@ -43,7 +41,7 @@ Placement next to an element: to its right, else its left, else on top of it, el
 - **Keyboard**: Enter or Space opens the bubble; Esc closes it and focus goes back to the mascot; the arrow keys move it 24 px (Shift: 96 px).
 - What it's doing is announced through a polite live region (the same lines as its bubble).
 - While it leads the tour it's hidden from screen readers and can't be clicked, since the tour card does the talking.
-- **Reduced motion**: no floating, blinking, waving, hopping or flying; it jumps straight to the spot. The eyes still follow the cursor, which is small and user-driven.
+- **Reduced motion**: no floating, blinking, wiggling, hopping or flying; it jumps straight to the spot. The eyes still follow the cursor, which is small and user-driven.
 
 ## Code
 | File | What |

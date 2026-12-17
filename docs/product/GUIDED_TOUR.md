@@ -3,7 +3,7 @@
 A 6-step walkthrough of the home page. A first-time, signed-out visitor is asked once whether they want it.
 
 ## How it looks
-- **The offer**: on the very first visit, a popup asks "Want a quick tour of Youto?" with **Show me around** and **Not now**. The AI mascot flies over and waves beside it.
+- **The offer**: on the very first visit, a popup asks "Want a quick tour of Youto?" with **Show me around** and **Not now**. The AI mascot flies over and wiggles hello beside it.
 - The page is dimmed and blurred, except for one element, which gets a dotted yellow outline. The AI mascot flies to it, sits beside it and looks at it (it replaced the old yellow pointer). After **Finish** it cheers "Have fun learning!" and flies home; **Skip** and **Not now** send it home straight away. See [AI_MASCOT.md](./AI_MASCOT.md).
 - A tip card shows **Step N/6**, a title, one or two sentences, progress dots, and **Skip tour**, **Back** and **Next** (the last step says **Finish**).
 - On screens narrower than 640 px the card sits at the bottom of the screen; on wider screens it sits under the element, or above it when there's no room.

@@ -9,8 +9,6 @@
 
 .agent-mascot .agent-body,
 .agent-mascot .agent-blink,
-.agent-mascot .agent-arm-right,
-.agent-mascot .agent-bulb,
 .agent-mascot .agent-eyes-think,
 .agent-mascot .agent-dots circle {
   transform-box: fill-box;
@@ -18,8 +16,7 @@
 }
 
 /* Gentle float while idle */
-.agent-animated.agent-mood-idle .agent-body,
-.agent-animated.agent-mood-wave .agent-body {
+.agent-animated.agent-mood-idle .agent-body {
   animation: agent-bob 2.8s ease-in-out infinite;
 }
 
@@ -28,21 +25,17 @@
   animation: agent-blink 4.6s infinite;
 }
 
-/* Wave hello (and when cheering) */
-.agent-mascot .agent-arm-right {
-  transform-origin: 30% 15%;
-}
-.agent-animated.agent-mood-wave .agent-arm-right,
-.agent-animated.agent-mood-happy .agent-arm-right {
-  animation: agent-wave 0.5s ease-in-out infinite alternate;
+/* Say hello: a friendly wiggle */
+.agent-animated.agent-mood-wave .agent-body {
+  animation: agent-wiggle 1.4s ease-in-out infinite;
 }
 
-/* Thinking: eyes look around, the bulb glows, dots pop in turn */
+/* Thinking: eyes look around, the sphere breathes, dots pop in turn */
 .agent-animated .agent-eyes-think {
   animation: agent-look-around 2.4s ease-in-out infinite;
 }
-.agent-animated.agent-mood-thinking .agent-bulb {
-  animation: agent-glow 0.9s ease-in-out infinite alternate;
+.agent-animated.agent-mood-thinking .agent-body {
+  animation: agent-breathe 1.2s ease-in-out infinite alternate;
 }
 .agent-animated .agent-dots circle {
   animation: agent-dot 1.2s ease-in-out infinite;
@@ -93,39 +86,45 @@
   }
 }
 
-@keyframes agent-wave {
-  from {
+@keyframes agent-wiggle {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
     transform: rotate(-12deg);
   }
-  to {
-    transform: rotate(-55deg);
+  30% {
+    transform: rotate(10deg);
+  }
+  45% {
+    transform: rotate(-6deg);
   }
 }
 
 @keyframes agent-look-around {
   0%,
   100% {
-    transform: translate(-4px, -3px);
+    transform: translate(-11px, -9px);
   }
   30% {
-    transform: translate(5px, -4px);
+    transform: translate(12px, -11px);
   }
   55% {
-    transform: translate(5px, 1px);
+    transform: translate(12px, 2px);
   }
   80% {
-    transform: translate(-3px, 0);
+    transform: translate(-8px, 0);
   }
 }
 
-@keyframes agent-glow {
+@keyframes agent-breathe {
   from {
     transform: scale(1);
-    filter: none;
   }
   to {
-    transform: scale(1.18);
-    filter: drop-shadow(0 0 3px #ffd84d) brightness(1.15);
+    transform: scale(1.05);
   }
 }
 

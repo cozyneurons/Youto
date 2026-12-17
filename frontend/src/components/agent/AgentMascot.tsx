@@ -1,17 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { AgentMood } from "../../store/agentStore";
 import { pupilOffset, type Point } from "./agentGeometry";
 
-/** Youto red (the "Rabbit Hole" headline on the home page) and its shades. */
-export const AGENT_RED = "#d75d35";
-const RED_DARK = "#a9431f";
+/** The site's purple (`neo-purple`) with a lighter and a darker shade for the sphere. */
+export const AGENT_PURPLE = "#b99cff";
+const PURPLE_LIGHT = "#d2bfff";
+const PURPLE_DARK = "#907ac7";
 const INK = "#171717";
-const SCREEN = "#fffdf8";
+const EYE = "#fffdf8";
 
-/** Eye centres in SVG units (the viewBox is 100 × 100). */
+/** Eye centres in SVG units (the viewBox is 100 × 100; the sphere is centred at 50, 50). */
 const EYES: Point[] = [
-  { x: 38, y: 51 },
-  { x: 62, y: 51 },
+  { x: 41, y: 45 },
+  { x: 59, y: 45 },
 ];
 
 interface Props {
@@ -30,8 +31,8 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * Youto's AI mascot: a small red robot with a screen for a face and a play-button antenna.
- * Its eyes follow the cursor (or `lookAt`), it blinks, and its face changes with `mood`.
+ * Youto's AI mascot: a glossy purple sphere with two pill-shaped eyes. The eyes roam the whole
+ * face to follow the cursor (or `lookAt`), it blinks, and the eyes change with `mood`.
  * Purely decorative: the button around it carries the label.
  */
 export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, className }: Props) {
@@ -39,6 +40,7 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
   const eyeRefs = useRef<(SVGGElement | null)[]>([]);
   const pointer = useRef<Point | null>(null);
   const lookAtRef = useRef(lookAt);
+  const gradientId = `agent-shade-${useId().replace(/:/g, "")}`;
   const tracks = mood === "idle" || mood === "wave";
   const hasLookAt = lookAt !== null;
 
@@ -50,7 +52,7 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
   useEffect(() => {
     const eyes = eyeRefs.current;
     if (!tracks) {
-      const rest = mood === "sad" ? "translate(0 2.5)" : "translate(0 0)";
+      const rest = mood === "sad" ? "translate(0 5)" : "translate(0 0)";
       eyes.forEach((g) => g?.setAttribute("transform", rest));
       return;
     }
@@ -65,10 +67,10 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
       if (r.width === 0) return;
       const scale = 100 / r.width;
       const t = { x: (target.x - r.left) * scale, y: (target.y - r.top) * scale };
-      EYES.forEach((eye, i) => {
-        const o = pupilOffset(eye, t);
-        eyes[i]?.setAttribute("transform", `translate(${o.x.toFixed(2)} ${o.y.toFixed(2)})`);
-      });
+      // Both eyes move together, aimed from the middle of the face, so they never cross.
+      const o = pupilOffset({ x: 50, y: EYES[0].y }, t);
+      const transform = `translate(${o.x.toFixed(2)} ${o.y.toFixed(2)})`;
+      eyes.forEach((g) => g?.setAttribute("transform", transform));
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -115,81 +117,39 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
       className={`agent-mascot agent-mood-${mood} ${still ? "" : "agent-animated"} ${className ?? ""}`}
       data-mood={mood}
     >
+      <defs>
+        <radialGradient id={gradientId} cx="36%" cy="30%" r="75%">
+          <stop offset="0%" stopColor={PURPLE_LIGHT} />
+          <stop offset="55%" stopColor={AGENT_PURPLE} />
+          <stop offset="100%" stopColor={PURPLE_DARK} />
+        </radialGradient>
+      </defs>
+
       <g className="agent-body">
-        {/* Feet */}
-        <rect
-          x="29"
-          y="80"
-          width="15"
-          height="11"
-          rx="5.5"
-          fill={RED_DARK}
-          stroke={INK}
-          strokeWidth="3"
-        />
-        <rect
-          x="56"
-          y="80"
-          width="15"
-          height="11"
-          rx="5.5"
-          fill={RED_DARK}
-          stroke={INK}
-          strokeWidth="3"
-        />
-
-        {/* Arms: the right one waves */}
-        <ellipse cx="12" cy="60" rx="5.5" ry="9" fill={AGENT_RED} stroke={INK} strokeWidth="3" />
-        <g className="agent-arm-right">
-          <ellipse cx="88" cy="60" rx="5.5" ry="9" fill={AGENT_RED} stroke={INK} strokeWidth="3" />
-        </g>
-
-        {/* Antenna with a play-button bulb */}
-        <line x1="50" y1="21" x2="50" y2="10" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-        <g className="agent-bulb">
-          <circle cx="50" cy="7.5" r="6" fill="#ffd84d" stroke={INK} strokeWidth="3" />
-          <path d="M48.2 5 L53.1 7.5 L48.2 10 Z" fill={INK} />
-        </g>
-
-        {/* Head */}
-        <rect
-          x="14"
-          y="20"
-          width="72"
-          height="64"
-          rx="24"
-          fill={AGENT_RED}
+        {/* The sphere, with a soft gloss on the top left */}
+        <circle
+          cx="50"
+          cy="50"
+          r="44"
+          fill={`url(#${gradientId})`}
           stroke={INK}
           strokeWidth="3.5"
         />
-        <path
-          d="M23 40 Q24 29 35 26"
-          fill="none"
-          stroke="#fff"
-          strokeOpacity="0.55"
-          strokeWidth="3.5"
-          strokeLinecap="round"
+        <ellipse
+          cx="33"
+          cy="24"
+          rx="11"
+          ry="6.5"
+          transform="rotate(-32 33 24)"
+          fill="#fff"
+          fillOpacity="0.4"
         />
-
-        {/* Face screen */}
-        <rect
-          x="23"
-          y="33"
-          width="54"
-          height="38"
-          rx="15"
-          fill={SCREEN}
-          stroke={INK}
-          strokeWidth="3"
-        />
-        <ellipse cx="29.5" cy="62.5" rx="4" ry="2.6" fill="#ff9fca" />
-        <ellipse cx="70.5" cy="62.5" rx="4" ry="2.6" fill="#ff9fca" />
 
         {/* Eyes */}
         {happy ? (
-          <g fill="none" stroke={INK} strokeWidth="3.6" strokeLinecap="round">
-            <path d="M32 53 Q38 44 44 53" />
-            <path d="M56 53 Q62 44 68 53" />
+          <g fill="none" stroke={EYE} strokeWidth="5" strokeLinecap="round">
+            <path d="M35 49 Q41 39 47 49" />
+            <path d="M53 49 Q59 39 65 49" />
           </g>
         ) : (
           <g className={thinking ? "agent-eyes-think" : undefined}>
@@ -199,70 +159,36 @@ export default function AgentMascot({ mood = "idle", size = 64, lookAt = null, c
                 ref={(el) => {
                   eyeRefs.current[i] = el;
                 }}
-                transform={sad ? "translate(0 2.5)" : "translate(0 0)"}
+                transform={sad ? "translate(0 5)" : "translate(0 0)"}
               >
                 <g className="agent-blink">
-                  <ellipse cx={eye.x} cy={eye.y} rx="6.2" ry="8.2" fill={INK} />
-                  <circle cx={eye.x - 2} cy={eye.y - 3.2} r="2.1" fill="#fff" />
+                  <rect
+                    x={eye.x - 4.5}
+                    y={eye.y - (sad ? 7 : 10)}
+                    width="9"
+                    height={sad ? 14 : 20}
+                    rx="4.5"
+                    fill={EYE}
+                    transform={sad ? `rotate(${i === 0 ? 22 : -22} ${eye.x} ${eye.y})` : undefined}
+                  />
                 </g>
               </g>
             ))}
           </g>
         )}
-        {sad && (
-          <g stroke={INK} strokeWidth="2.6" strokeLinecap="round">
-            <path d="M32 44 L42 40.5" />
-            <path d="M68 44 L58 40.5" />
-          </g>
-        )}
-
-        {/* Mouth */}
-        {happy ? (
-          <path
-            d="M43 60 Q50 70 57 60 Z"
-            fill={INK}
-            stroke={INK}
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-        ) : sad ? (
-          <path
-            d="M45 66 Q50 61.5 55 66"
-            fill="none"
-            stroke={INK}
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-        ) : thinking ? (
-          <path
-            d="M46.5 64 H53.5"
-            fill="none"
-            stroke={INK}
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-        ) : (
-          <path
-            d="M45 62 Q50 66.5 55 62"
-            fill="none"
-            stroke={INK}
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-        )}
       </g>
 
-      {/* Thinking dots and a worried sweat drop sit outside the body */}
+      {/* Thinking dots and a worried sweat drop sit outside the sphere */}
       {thinking && (
-        <g className="agent-dots" fill={SCREEN} stroke={INK} strokeWidth="2.4">
-          <circle cx="86" cy="18" r="3.2" />
-          <circle cx="94" cy="10" r="4" />
-          <circle cx="104" cy="1" r="5" />
+        <g className="agent-dots" fill={EYE} stroke={INK} strokeWidth="1.8">
+          <circle cx="88" cy="16" r="3.2" />
+          <circle cx="96" cy="7" r="4" />
+          <circle cx="106" cy="-3" r="5" />
         </g>
       )}
       {sad && (
         <path
-          d="M94 20 Q98.5 27.5 94 31 Q89.5 27.5 94 20 Z"
+          d="M90 14 Q94.5 21.5 90 25 Q85.5 21.5 90 14 Z"
           fill="#8cbcff"
           stroke={INK}
           strokeWidth="2"
