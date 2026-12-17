@@ -71,7 +71,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/backup_postgres.sh
           sparse-checkout-cone-mode: false
@@ -81,7 +81,7 @@ jobs:
         run: echo "b64=$(base64 -w0 scripts/backup_postgres.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Run backup on EC2
-        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: ${{ secrets.AWS_HOST }}
           username: ${{ secrets.AWS_USER }}
