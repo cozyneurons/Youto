@@ -181,3 +181,7 @@
 - **Guest rules**: the guest banner now lists all four allowances (it left out the AI quiz) plus the 15-video import cap, English output and 24-hour deletion; the home hero line names the quiz too. Fixed: a guest who used their quiz got the generic "You've reached the demo limit" modal instead of "That was your free AI quiz", because the UI store didn't know the `quiz` feature. No backend change. Details: `docs/product/GUEST_DEMO.md`.
 - **Docs**: `docs/product/AI_AGENT.md` plans the single AI agent icon (not built) and five free AI features: Ask this video, study coach, auto learning path, flashcards from mistakes, weekly digest.
 - **Ops**: none.
+
+## 28. Tour Offered Once to Newcomers; Doomscroll Toggle Removed (2026-12-17)
+- **Tour offer**: the tour no longer starts by itself. A first-time visitor who isn't signed in gets one popup, "Want a quick tour of Youto?" (Show me around / Not now). It's remembered in `localStorage` as soon as it shows, so a refresh doesn't ask again, and signed-in members and demo guests are never asked. The navbar Tour button still replays it.
+- **Doomscroll mode removed**: the home page's ON/OFF toggle and its alternate copy are gone; the page keeps its default look ("Down the Rabbit Hole"). The tour drops that step and is now 6 steps.

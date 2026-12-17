@@ -4,6 +4,7 @@ import GuidedTour from "../components/tour/GuidedTour";
 import { TOUR_STEPS } from "../components/tour/tourSteps";
 import { useUIStore } from "../store/uiStore";
 import { TOUR_STORAGE_KEY } from "../utils/tourStorage";
+import { ls } from "../utils/localStorage";
 
 /** Stand-ins for the elements the tour points at; jsdom gives them a real-looking box. */
 function Targets({ skip = [] as string[] }) {
@@ -34,61 +35,74 @@ afterEach(() => {
 });
 
 describe("GuidedTour", () => {
-  it("starts by itself on a first visit and walks through all 7 steps", () => {
-    vi.useFakeTimers();
-    render(
+  function renderTour(skip: string[] = []) {
+    return render(
       <>
-        <Targets />
+        <Targets skip={skip} />
         <GuidedTour />
       </>
     );
+  }
+
+  it("asks a first-time visitor once, then walks through all 6 steps", () => {
+    vi.useFakeTimers();
+    renderTour();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1000));
 
-    expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/7");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Want a quick tour of Youto?");
+    // Asked once: a refresh won't ask again, whatever they answer.
+    expect(localStorage.getItem(TOUR_STORAGE_KEY)).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Show me around" }));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/6");
     expect(screen.getByText("Welcome to Youto")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
-
-    for (let i = 2; i <= 7; i++) {
+    for (let i = 2; i <= 6; i++) {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
-      expect(screen.getByRole("dialog")).toHaveTextContent(`Step ${i}/7`);
+      expect(screen.getByRole("dialog")).toHaveTextContent(`Step ${i}/6`);
     }
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Step 6/7");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Step 5/6");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(localStorage.getItem(TOUR_STORAGE_KEY)).toBe("1");
   });
 
-  it("doesn't start again once seen, but can be replayed", () => {
+  it("'Not now' closes the offer without starting the tour", () => {
+    vi.useFakeTimers();
+    renderTour();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(useUIStore.getState().tourOpen).toBe(false);
+  });
+
+  it("doesn't ask on a later visit or refresh, but can be replayed", () => {
     vi.useFakeTimers();
     localStorage.setItem(TOUR_STORAGE_KEY, "1");
-    render(
-      <>
-        <Targets />
-        <GuidedTour />
-      </>
-    );
+    renderTour();
     act(() => vi.advanceTimersByTime(2000));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     act(() => useUIStore.getState().startTour());
-    expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/7");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/6");
   });
 
-  it("skips with the Skip button or Escape and remembers it", () => {
-    render(
-      <>
-        <Targets />
-        <GuidedTour />
-      </>
-    );
+  it("doesn't ask signed-in users (members or demo guests)", () => {
+    vi.useFakeTimers();
+    ls.setToken("access-1");
+    renderTour();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(localStorage.getItem(TOUR_STORAGE_KEY)).toBeNull();
+  });
+
+  it("skips with the Skip button or Escape", () => {
+    renderTour();
     act(() => useUIStore.getState().startTour());
     fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(localStorage.getItem(TOUR_STORAGE_KEY)).toBe("1");
 
     act(() => useUIStore.getState().startTour());
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -97,13 +111,8 @@ describe("GuidedTour", () => {
   });
 
   it("leaves out steps whose element isn't on the page", () => {
-    render(
-      <>
-        <Targets skip={["hero-actions"]} />
-        <GuidedTour />
-      </>
-    );
+    renderTour(["hero-actions"]);
     act(() => useUIStore.getState().startTour());
-    expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/6");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/5");
   });
 });
