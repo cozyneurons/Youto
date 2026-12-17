@@ -17,7 +17,7 @@ def import_playlist_task(
     from app.services.guest_service import refund_guest_quota
     from app.services.playlist_import_service import import_playlist_into_course
     from app.services.redis_service import cache_curriculum
-    from app.tasks.extract_video import extract_video_task
+    from app.tasks.extract_video import extract_videos_paced
     from app.utils.logger import logger
 
     db = SessionLocal()
@@ -44,5 +44,5 @@ def import_playlist_task(
         db.close()
 
     cache_curriculum(cache_key, {"course_id": course_id})
-    for video_id, lesson_id in videos:
-        extract_video_task(video_id, lesson_id)
+    # One video at a time, paced, stopping early if YouTube keeps blocking.
+    extract_videos_paced(videos)

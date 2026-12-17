@@ -53,11 +53,6 @@ jobs:
             -X POST -H "X-Cron-Secret: $CRON_SECRET" \
             "https://api.youto.app/api/cron/$ENDPOINT") || { echo "$body"; exit 1; }
           echo "$body"
-          # Failing the job makes GitHub email the owner. Older backends omit the field.
-          if [ "$(jq -r '.transcripts.cookies_need_replacing // false' <<<"$body")" = true ]; then
-            echo "::error::YouTube cookies need replacing: most transcript requests in the last 24 hours were blocked. See PRODUCTION_GUIDE §15."
-            exit 1
-          fi
 
   backup:
     if: github.event.schedule == '30 2 * * *' || inputs.job == 'backup'

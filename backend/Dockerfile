@@ -19,8 +19,7 @@ RUN pip install --upgrade "pip>=25.3" "setuptools>=78.1.1" "wheel>=0.46.2" \
     && pip install -r requirements.txt
 
 # Unprivileged runtime user. App files stay root-owned, so the app can't modify them.
-# yt-dlp caches under XDG_CACHE_HOME (/tmp/.cache). A mounted cookies.txt must be
-# readable and writable by uid 10001 (yt-dlp writes the jar back on exit).
+# yt-dlp caches under XDG_CACHE_HOME (/tmp/.cache).
 RUN useradd --system --uid 10001 --user-group --create-home --home-dir /home/app \
     --shell /usr/sbin/nologin app
 

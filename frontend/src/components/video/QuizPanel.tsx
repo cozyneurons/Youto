@@ -117,7 +117,7 @@ export default function QuizPanel({ lessonId }: Props) {
       </div>
     ) : (
       <p className="text-sm text-neo-ink/70">
-        Quiz needs a transcript, and this video doesn't have one yet.
+        This video has no captions, so a quiz can't be made from it.
       </p>
     );
   } else if (current === null) {

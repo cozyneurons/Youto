@@ -15,6 +15,7 @@ from app.models.user import User
 from app.models.user_stats import UserStats
 from app.services import account_service, guest_service, redis_service
 from app.services.auth_service import create_access_token
+from app.services.youtube_service import Transcript, TranscriptSegment
 from tests.conftest import TestingSessionLocal
 
 PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLguest1"
@@ -338,7 +339,10 @@ def _lesson_for(db_session, user_id) -> int:
 @pytest.fixture()
 def summary_stubs(monkeypatch):
     state = {"summary": "the summary"}
-    monkeypatch.setattr("app.services.youtube_service.get_captions", lambda vid: TRANSCRIPT)
+    monkeypatch.setattr(
+        "app.services.youtube_service.get_transcript",
+        lambda vid: Transcript([TranscriptSegment(0, 1000, TRANSCRIPT)], "en", True, "serpapi"),
+    )
     monkeypatch.setattr("app.services.llm_service.generate_summary", lambda **kw: state["summary"])
     return state
 

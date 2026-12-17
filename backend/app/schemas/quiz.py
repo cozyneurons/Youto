@@ -15,7 +15,8 @@ class QuizResponse(BaseModel):
 class LessonQuizResponse(BaseModel):
     # None until a quiz has been generated for this lesson.
     quiz: QuizResponse | None = None
-    # Whether a quiz can be generated (it needs the lesson's transcript).
+    # Whether a quiz can be generated: the lesson has a transcript, or one can still be
+    # fetched (a transcript API is configured and hasn't said the video has no captions).
     has_transcript: bool
 
 

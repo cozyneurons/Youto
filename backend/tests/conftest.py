@@ -2,6 +2,8 @@ import os
 
 # Relax production secret checks before app settings are first imported.
 os.environ.setdefault("APP_ENV", "test")
+# Background metadata fetches pause between videos; tests don't wait.
+os.environ.setdefault("VIDEO_METADATA_DELAY_SECONDS", "0")
 
 import pytest
 from fastapi.testclient import TestClient

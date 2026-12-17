@@ -11,7 +11,7 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 - **Google OAuth Authentication**: Seamless, one-click sign-in and auto-signup using Google OAuth, integrated directly into the frontend and verified securely on the backend via Google's `userinfo` endpoint.
 - **Email & Password Accounts**: Sign up with email and password; the account works once the email is verified, with password reset by email. A Google sign-in for an unverified email takes the account over and discards its password.
 - **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary, one AI quiz and one course recommendation per guest. Guest accounts are deleted after 24 hours.
-- **Robust Transcript & Metadata Fetching**: Uses `youtube-transcript-api` and `yt-dlp` (with optional `YOUTUBE_COOKIES_PATH` support), backed by YouTube Data API v3 metadata fallback.
+- **Transcripts on Demand**: Transcripts (with timestamps) come from SerpApi, with Supadata as the backup, both on free tiers. They are fetched only when a quiz or summary needs one and then saved. Video metadata comes from yt-dlp and the YouTube Data API v3.
 - **Curvy Path UI**: Visualize your course progress along a beautifully animated, winding SVG path. The dotted line dynamically turns green up to your currently active video!
 - **Course Discovery**: Find new courses with sentiment analysis backed by historical Reddit data (Arctic Shift / PullPush).
 
@@ -25,7 +25,7 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 | Database | PostgreSQL 16 (SQLAlchemy + Alembic) |
 | Cache | Redis 7 |
 | AI | Google Gemini (lesson summaries) + Groq (playlist phase grouping) |
-| Video | yt-dlp, youtube-transcript-api, & YouTube Data API v3 |
+| Video | yt-dlp, YouTube Data API v3, SerpApi & Supadata (transcripts) |
 | Sentiment | Arctic Shift (PullPush) for historical Reddit data |
 | Auth | JWT + bcrypt + Google OAuth (`@react-oauth/google`) |
 | Deploy | AWS EC2 (`ap-southeast-2`) + Docker + GitHub Actions (GHCR + Trivy) + Vercel / Netlify |
@@ -164,7 +164,8 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `ALGORITHM` / `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | JWT settings | `HS256` / `60` / `30` |
 | `CRON_SECRET` | Secret for `/api/cron/*`, sent as the `X-Cron-Secret` header. Must differ from `SECRET_KEY` | *(empty: cron endpoints return 503)* |
 | `YOUTUBE_API_KEY` | YouTube Data API v3 key | *(required for Discover page)* |
-| `YOUTUBE_COOKIES_PATH` | Path to a Netscape `cookies.txt` from a throwaway YouTube account, used by yt-dlp for transcripts and metadata when YouTube blocks the server ("confirm you're not a bot"). Mounted read-only; the backend works on a private copy. Production sets it in `docker-compose.prod.yml` (see PRODUCTION_GUIDE §15) | *(empty)* |
+| `SERPAPI_API_KEY` | SerpApi key for transcripts (free: 250 a month, 50 an hour). Tried first | *(empty)* |
+| `SUPADATA_API_KEY` | Supadata key, the transcript backup (free: 100 a month) | *(empty)* |
 | `GEMINI_API_KEY` | Google Gemini API key | *(required for summaries and AI recommendations)* |
 | `GEMINI_MODELS` | Gemini models tried in order (comma-separated or JSON list) | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-flash-latest,gemini-3.5-flash` |
 | `GROQ_API_KEY` | Groq API key for playlist phase grouping | *(empty: grouping falls back)* |
@@ -176,6 +177,7 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `FRONTEND_URL` | Public web app URL used for links in emails (`/verify-email`, `/reset-password`, `/login`). Production: `https://youto.app` | `http://localhost:5173` |
 | `GUEST_DAILY_CAP` | Max guest demo accounts created per UTC day (all visitors). Counted in Redis; without Redis, guest creation answers 503 | `50` |
 | `GUEST_TTL_HOURS` | Guests and all their data are deleted this many hours after creation (by the `retry-extractions` cron, every 6 h) | `24` |
+| `VIDEO_METADATA_DELAY_SECONDS` | Seconds between videos when imports and the retry cron fetch video metadata | `2` |
 | `GUEST_MAX_PLAYLIST_VIDEOS` | Videos kept from a guest's playlist import (each video may cost a Gemini call) | `15` |
 | `LOG_FORMAT` | `json` for structured logs, anything else for text | `text` |
 | `LOG_LEVEL` | Python log level | `INFO` |

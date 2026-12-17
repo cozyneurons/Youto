@@ -304,7 +304,7 @@ Services:
 
 2. For each video (async via FastAPI BackgroundTasks):
    extract_video_task(video_id, lesson_id)
-   → Fetch captions via youtube-transcript-api / yt-dlp (cookies optional)
+   → Fetch video metadata (description); transcripts are fetched on demand via SerpApi/Supadata
    → Fallback to YouTube metadata / title if captions are unavailable
    → On-demand summary via llm_service.generate_summary() (Gemini fallback chain)
 

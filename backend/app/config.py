@@ -39,7 +39,10 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     YOUTUBE_API_KEY: str = ""
-    YOUTUBE_COOKIES_PATH: str = ""
+    # Transcript APIs (free tiers): SerpApi first, Supadata as the backup. YouTube
+    # blocks caption requests from servers, so transcripts come only from these.
+    SERPAPI_API_KEY: str = ""
+    SUPADATA_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
     # Tried in order until one answers (comma-separated or JSON list in env).
     GEMINI_MODELS: Union[List[str], str] = [
@@ -73,6 +76,9 @@ class Settings(BaseSettings):
     GUEST_DAILY_CAP: int = 50
     GUEST_TTL_HOURS: int = 24
     GUEST_MAX_PLAYLIST_VIDEOS: int = 15
+    # Seconds between videos when imports and the retry cron fetch video metadata, so
+    # YouTube sees a trickle rather than a burst from the server.
+    VIDEO_METADATA_DELAY_SECONDS: float = 2.0
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
