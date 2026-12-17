@@ -12,7 +12,7 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 - **Email & Password Accounts**: Sign up with email and password; the account works once the email is verified, with password reset by email. A Google sign-in for an unverified email takes the account over and discards its password.
 - **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary, one AI quiz and one course recommendation per guest (imports keep the first 15 videos). Guest accounts are deleted after 24 hours.
 - **Guided Tour**: A first-time, signed-out visitor is asked once whether they want a 6-step tour of the home page; the navbar's Tour button replays it.
-- **AI Mascot**: A little red robot in the corner whose eyes follow your cursor. Drag it anywhere; click it for the page's AI actions. It flies to whichever AI feature is working (summary, quiz, Discover) and leads the guided tour.
+- **AI Mascot**: A little red sphere in the corner whose eyes follow your cursor. Drag it anywhere; click it for the page's AI actions. It flies to whichever AI feature is working (summary, quiz, Discover) and leads the guided tour.
 - **Transcripts on Demand**: Transcripts (with timestamps) come from SerpApi, with Supadata as the backup, both on free tiers. They are fetched only when a quiz or summary needs one and then saved. Video metadata comes from yt-dlp and the YouTube Data API v3.
 - **Curvy Path UI**: Visualize your course progress along a beautifully animated, winding SVG path. The dotted line dynamically turns green up to your currently active video!
 - **Course Discovery**: Find new courses with sentiment analysis backed by historical Reddit data (Arctic Shift / PullPush).

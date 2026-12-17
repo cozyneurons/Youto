@@ -24,8 +24,8 @@ export const EDGE = 8;
 /** Space between the mascot and the element it flies to. */
 export const GAP = 10;
 
-/** The eyes live inside the face screen; this is how far (in SVG units) they may wander. */
-export const PUPIL_MAX = { x: 6, y: 5 };
+/** How far (in SVG units) the eyes may wander across the sphere while staying on it. */
+export const PUPIL_MAX = { x: 15, y: 13 };
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max));
