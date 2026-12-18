@@ -1,6 +1,10 @@
 import { useLeaveDemo } from "../../hooks/useDemo";
 import { useAuthStore } from "../../store/authStore";
-import { GUEST_MAX_PLAYLIST_VIDEOS, GUEST_TTL_HOURS } from "../../utils/constants";
+import {
+  GUEST_MAX_PLAYLIST_VIDEOS,
+  GUEST_TTL_HOURS,
+  GUEST_TUTOR_QUESTIONS,
+} from "../../utils/constants";
 
 /** Shown under the navbar for the whole demo session. */
 export default function GuestBanner() {
@@ -18,8 +22,9 @@ export default function GuestBanner() {
           </span>
           <span>
             You're exploring the demo: 1 playlist import (up to {GUEST_MAX_PLAYLIST_VIDEOS} videos),
-            1 AI summary, 1 AI quiz and 1 course recommendation are on us. AI answers are in
-            English. Demo data is deleted after {GUEST_TTL_HOURS} hours.
+            1 AI summary, 1 AI quiz, {GUEST_TUTOR_QUESTIONS} AI tutor questions and 1 course
+            recommendation are on us. Summaries and quizzes are in English. Demo data is deleted
+            after {GUEST_TTL_HOURS} hours.
           </span>
         </p>
         <button type="button" className="btn btn-sm" onClick={() => leaveDemo("/signup")}>

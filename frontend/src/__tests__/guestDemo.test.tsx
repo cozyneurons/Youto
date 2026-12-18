@@ -134,7 +134,7 @@ describe("GuestBanner", () => {
     renderWithRoutes(<GuestBanner />);
 
     expect(screen.getByText(/You're exploring the demo/)).toHaveTextContent(
-      "1 playlist import (up to 15 videos), 1 AI summary, 1 AI quiz and 1 course recommendation are on us."
+      "1 playlist import (up to 15 videos), 1 AI summary, 1 AI quiz, 3 AI tutor questions and 1 course recommendation are on us."
     );
     expect(screen.queryByText(/guest\.youto\.invalid/)).not.toBeInTheDocument();
   });

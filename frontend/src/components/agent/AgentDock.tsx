@@ -268,6 +268,7 @@ export default function AgentDock() {
         <button
           ref={buttonRef}
           type="button"
+          data-agent-button
           aria-label="Youto AI helper"
           aria-describedby={hintId}
           aria-expanded={menuOpen}
@@ -342,8 +343,8 @@ export default function AgentDock() {
             </ul>
           ) : (
             <p className="mt-1.5 text-sm leading-relaxed text-neo-ink/75">
-              Open a video lesson and I'll summarise it or quiz you on it. On Discover, I find a
-              playlist for any topic.
+              Open a video lesson and I'll answer your questions about it, summarise it or quiz you
+              on it. On Discover, I find a playlist for any topic.
             </p>
           )}
           {(onHomePage || moved) && (

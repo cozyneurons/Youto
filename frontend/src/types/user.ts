@@ -22,5 +22,5 @@ export interface MessageResponse {
   message: string;
 }
 
-/** Features a demo (guest) account may use once. */
-export type GuestFeature = "import" | "summary" | "recommendation" | "quiz";
+/** Metered features of a demo (guest) account: each once, tutor questions a few times. */
+export type GuestFeature = "import" | "summary" | "recommendation" | "quiz" | "tutor";

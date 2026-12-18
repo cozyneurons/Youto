@@ -174,10 +174,31 @@
   animation: agent-pop 180ms ease-out;
 }
 
+/* AI tutor (components/tutor): three dots while an answer is being written */
+.tutor-typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px 2px;
+}
+.tutor-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #171717;
+  animation: agent-dot 1.2s ease-in-out infinite;
+}
+.tutor-typing span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.tutor-typing span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .agent-mascot *,
   .agent-bubble,
-  .agent-flight {
+  .agent-flight,
+  .tutor-typing span {
     animation: none !important;
     transition: none !important;
   }

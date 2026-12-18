@@ -8,6 +8,7 @@ const HEADLINES: Record<GuestFeature, string> = {
   summary: "That was your free AI summary",
   recommendation: "That was your free recommendation",
   quiz: "That was your free AI quiz",
+  tutor: "Those were your free tutor questions",
 };
 
 /** Asks a demo visitor to sign up once a free feature is used up (403 guest_limit). */
