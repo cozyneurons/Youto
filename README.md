@@ -180,7 +180,7 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `GOOGLE_CLIENT_ID` | Client ID for Google OAuth login verification | *(required for Google OAuth)* |
 | `ALLOWED_ORIGINS` | CORS origins, as a JSON array or comma-separated list | `https://youto.app`, `https://www.youto.app`, `http://localhost:5173`, `http://localhost:3000` |
 | `CORS_ORIGIN_REGEX` | Extra origins by regex (empty disables) | this project's Vercel previews: `^https://youto-[a-z0-9-]+-cozyneurons-projects\.vercel\.app$` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL` | Outgoing email (email verification, password reset, welcome, course completed, overdue). Empty host disables sending. With `APP_ENV` `development` or `test`, verify/reset links are also logged at INFO so you can test without SMTP | *(empty)* / `587` / … / `noreply@youto.app` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_FROM_EMAIL` | Outgoing email (email verification, password reset, welcome, overdue). Empty host disables sending. With `APP_ENV` `development` or `test`, verify/reset links are also logged at INFO so you can test without SMTP | *(empty)* / `587` / … / `noreply@youto.app` |
 | `FRONTEND_URL` | Public web app URL used for links in emails (`/verify-email`, `/reset-password`, `/login`). Production: `https://youto.app` | `http://localhost:5173` |
 | `GUEST_DAILY_CAP` | Max guest demo accounts created per UTC day (all visitors). Counted in Redis; without Redis, guest creation answers 503 | `50` |
 | `GUEST_TTL_HOURS` | Guests and all their data are deleted this many hours after creation (by the `retry-extractions` cron, every 6 h) | `24` |

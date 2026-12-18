@@ -73,11 +73,8 @@ frontend/
 │   │
 │   ├── hooks/                        # Custom React hooks
 │   │   ├── useAgentActions.ts        # Offer actions in the mascot's bubble
-│   │   ├── useAuth.ts                # Auth hook
 │   │   ├── useCourse.ts              # Fetch course
 │   │   ├── useDemo.ts                # Start a guest demo
-│   │   ├── useLessons.ts             # Fetch lessons
-│   │   ├── useMediaQuery.ts          # Responsive queries
 │   │   ├── useProgress.ts            # Get user progress
 │   │   ├── useScrollReveal.ts        # Intersection observer for node reveal
 │   │   └── useVideoPlayer.ts         # Video player logic
@@ -98,12 +95,10 @@ frontend/
 │   │   ├── courseStore.ts            # Course/lesson data
 │   │   ├── notificationStore.ts      # In-app notifications
 │   │   ├── progressStore.ts          # User progress
-│   │   ├── uiStore.ts                # Loading/error, sign-up prompt, tour
-│   │   └── index.ts                  # Export all stores
+│   │   └── uiStore.ts                # Loading/error, sign-up prompt, tour
 │   │
 │   ├── types/                        # TypeScript types
 │   │   ├── index.ts
-│   │   ├── api.ts
 │   │   ├── course.ts
 │   │   ├── notification.ts
 │   │   ├── progress.ts

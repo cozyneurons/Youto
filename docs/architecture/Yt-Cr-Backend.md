@@ -118,8 +118,7 @@ backend/
 │   │   ├── youtube_service.py       # yt-dlp + YouTube Data API v3
 │   │   │   ├── extract_playlist_info(url)    # Returns videos in playlist order
 │   │   │   ├── extract_video_metadata(url)
-│   │   │   ├── get_transcript(video_id)
-│   │   │   └── get_thumbnail(video_id)
+│   │   │   └── get_transcript(video_id)
 │   │   ├── transcript_providers.py  # fetch_from_serpapi (first), fetch_from_supadata (backup)
 │   │   ├── transcript_service.py    # ensure_transcript(): fetch on demand, save text + segments
 │   │   ├── llm_service.py           # Gemini (model fallback chain) + Groq
@@ -139,10 +138,9 @@ backend/
 │   │   ├── course_access.py         # Owner-or-shared checks (get_accessible_course / _lesson)
 │   │   ├── rate_limit.py            # Fixed-window Redis rate limits
 │   │   ├── redis_service.py         # Cache, refresh-token revocation (jti), counters
-│   │   ├── email_service.py         # SMTP: verification, reset, welcome, course completed, overdue
+│   │   ├── email_service.py         # SMTP: verification, reset, welcome, overdue
 │   │   ├── health_service.py        # is_ready() for /api/ready
-│   │   ├── database.py              # Engine, SessionLocal, get_db()
-│   │   └── s3_service.py            # (Optional) AWS S3
+│   │   └── database.py              # Engine, SessionLocal, get_db()
 │   │
 │   ├── middleware/
 │   │   ├── auth_middleware.py       # JWT verification (get_current_user, type == "access")
@@ -159,10 +157,9 @@ backend/
 │   │   └── backfill_transcripts.py  # Manual CLI: prefetch transcripts (spends API quota)
 │   │
 │   ├── utils/
-│   │   ├── validators.py            # Form/data validators
+│   │   ├── validators.py            # YouTube playlist/video URL validators
 │   │   ├── constants.py             # App constants
-│   │   ├── logger.py                # Logging setup (LOG_FORMAT, LOG_LEVEL)
-│   │   └── helpers.py               # Helper functions
+│   │   └── logger.py                # Logging setup (LOG_FORMAT, LOG_LEVEL)
 │   │
 │   └── __init__.py
 │
@@ -377,6 +374,8 @@ Signup (email + password):
    - verified email: change nothing, email "you already have an account"
 2. User opens ${FRONTEND_URL}/verify-email?token=... -> POST /api/auth/verify-email
    -> email_verified=true, returns JWT + refresh token (logged in)
+   -> links work once: an already verified account gets 400 {"code": "already_verified"}
+      and the page sends the user to log in
 
 Account-link tokens (email_verify 24 h, password_reset 30 min) carry their own
 `type` and `pwh` = first 16 hex of sha256(password_hash). Changing the password
@@ -410,6 +409,12 @@ Protected Routes:
 - get_current_user checks the JWT and requires type "access"
 - If expired: services/api.ts calls /api/auth/refresh and retries once
 - If refresh fails: Redirect to login
+
+Refresh tokens carry `pwh` (same fingerprint as link tokens), so a password reset
+ends every older session: /refresh returns 401 for a mismatched `pwh`. Tokens issued
+before this binding have no `pwh`; they rotate into bound tokens unless the user has
+reset their password since (Redis `pw_reset:{user_id}`, 30-day TTL). Access tokens
+are not checked, so they stay valid for up to 1 h after a reset.
 
 Logout:
 - Frontend: sends its refresh token to POST /api/auth/logout, clears localStorage + Zustand
