@@ -27,7 +27,7 @@ Chat with a video; every answer links to the timestamp it comes from. Built as a
 - Data: `transcript_segments` already stores timestamps.
 - Cost: one Gemini call per question; limit per user per hour.
 
-### 2. Study coach
+### 2. Study coach: **planned in detail**, see [STUDY_COACH.md](./STUDY_COACH.md)
 Looks at quiz mistakes, finds weak topics, and builds a revision plan: moments to re-watch, follow-up quizzes, and spaced reminders.
 - How: store each quiz attempt and answer (new `quiz_attempts` table), group wrong answers by topic with one Gemini call, and pick the transcript moments that cover them. Reminders go through the existing notifications and email.
 - Cost: one Gemini call per plan.
@@ -37,7 +37,7 @@ Give a goal ("learn React basics"); the agent picks and orders videos from your 
 - How: send titles, descriptions and summaries of the user's lessons to Gemini with the goal; save the ordered list as a course-like path; reuse quizzes as checkpoints.
 - Cost: one call per path, plus quizzes.
 
-### 4. Flashcards from mistakes
+### 4. Flashcards from mistakes: part of the study coach plan ([STUDY_COACH.md](./STUDY_COACH.md), phase 1)
 Every wrong quiz answer becomes a flashcard that comes back on a spaced-repetition schedule (SM-2 style intervals: 1, 3, 7, 14 days).
 - How: new `flashcards` table (question, answer, explanation, lesson, due date, ease). No LLM call needed: the quiz already has the explanation.
 - Cost: free.
