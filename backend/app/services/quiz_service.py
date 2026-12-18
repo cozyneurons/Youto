@@ -153,7 +153,7 @@ def _generate(title: str, transcript: str) -> Quiz:
     )
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            raw = llm_service.call_gemini(prompt, generation_config=_GENERATION_CONFIG)
+            raw = llm_service.call_llm("quiz", prompt, generation_config=_GENERATION_CONFIG)
         except llm_service.GeminiQuotaError:
             logger.warning("Gemini quota exhausted while generating a quiz")
             raise HTTPException(status_code=503, detail=BUSY_DETAIL, headers={"Retry-After": "60"})
@@ -195,7 +195,7 @@ def get_or_generate_quiz(db: Session, lesson: Lesson, user: User, regenerate: bo
         existing = stored_quiz(lesson)
         if existing is not None:
             return existing
-    if not llm_service.is_gemini_ready():
+    if not llm_service.is_ready("quiz"):
         raise HTTPException(status_code=503, detail="AI quizzes are not configured.")
     if not quiz_possible(lesson):
         raise HTTPException(status_code=400, detail=NO_TRANSCRIPT_DETAIL)

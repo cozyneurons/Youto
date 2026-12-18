@@ -38,15 +38,16 @@ def gemini(monkeypatch):
     """Fake Gemini: answers come from ``state['answers']`` in order; calls are recorded."""
     state = {"answers": [_quiz_json()], "calls": []}
 
-    def fake_call(prompt, generation_config=None):
+    def fake_call(task, prompt, generation_config=None):
+        assert task == "quiz"
         state["calls"].append({"prompt": prompt, "config": generation_config})
         answer = state["answers"][min(len(state["calls"]) - 1, len(state["answers"]) - 1)]
         if isinstance(answer, Exception):
             raise answer
         return answer
 
-    monkeypatch.setattr(llm_service, "call_gemini", fake_call)
-    monkeypatch.setattr(llm_service, "is_gemini_ready", lambda: True)
+    monkeypatch.setattr(llm_service, "call_llm", fake_call)
+    monkeypatch.setattr(llm_service, "is_ready", lambda task: True)
     return state
 
 

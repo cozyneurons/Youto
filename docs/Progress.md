@@ -227,3 +227,9 @@
 - **CLAUDE.md / CONTRIBUTING.md**: cron comes from `scheduled-jobs.yml`; BackgroundTasks do playlist import, metadata and emails (not transcripts); `ruff format --check` added to the local checks.
 - **SUGGESTIONS / SDLC_SETUP**: the cookies suggestion is marked replaced; LICENSE, scheduling and coverage items brought up to date; Netlify and the old `test.yml` triggers removed; a broken table row in `GRAPHIFY.md` fixed.
 - **Ops**: none. Docs only.
+
+## 36. Per-Feature AI Models and the Retired Groq Model (2026-12-18)
+- **Bug**: the Groq model for phase grouping, `llama-3.1-8b-instant`, was shut down for free accounts on 2026-08-16. Every playlist import since then quietly fell back to equal-sized "Phase 1/2/3" chunks.
+- **Change**: each AI feature now has its own model chain (`AI_SUMMARY_MODELS`, `AI_QUIZ_MODELS`, `AI_RECOMMENDATION_MODELS`, `AI_PHASES_MODELS`), tried in order through `llm_service.call_llm(task, prompt)`. Entries can be Gemini or Groq models, so a rate-limited Groq model falls back to Gemini and the other way round. Phase grouping now starts on Groq `openai/gpt-oss-20b`, recommendations on Groq `openai/gpt-oss-120b`, summaries and quizzes stay on Gemini Flash-Lite with Gemini 4 Hydrogen as the last resort. Free limits and the reasoning are in [`architecture/AI_MODELS.md`](architecture/AI_MODELS.md).
+- **Removed**: `GROQ_MODEL` (ignored if still set). `GEMINI_MODELS` stays as the Gemini-only list for code that doesn't name a feature; `gemini-flash-latest` and `gemini-3.5-flash` left its default.
+- **Ops**: no new keys. Uses the existing `GEMINI_API_KEY` and `GROQ_API_KEY`. If `~/youto/.env` sets `GROQ_MODEL` or `GEMINI_MODELS`, it can be deleted.

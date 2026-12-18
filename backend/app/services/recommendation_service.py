@@ -1,7 +1,7 @@
 """
 AI Recommendation Service.
 Bundles Reddit sentiment + YouTube playlist data and sends it to
-the Gemini API (via google-generativeai SDK) to return a structured
+the AI model chain for recommendations (llm_service.call_llm) to return a structured
 playlist recommendation with justification.
 """
 
@@ -11,22 +11,20 @@ import json
 import re
 from typing import Any, Dict, List
 
-import google.generativeai as genai
 
 from app.config import settings
-from app.services.llm_service import call_gemini
+from app.services import llm_service
+from app.services.llm_service import call_llm
 from app.services.reddit_service import get_reddit_sentiment
 from app.services.youtube_search_service import search_playlists
 from app.utils.logger import logger
 
 
-def _configure_gemini() -> bool:
-    api_key = settings.GEMINI_API_KEY
-    if not api_key or api_key.strip().startswith("your-"):
-        logger.warning("GEMINI_API_KEY not configured")
-        return False
-    genai.configure(api_key=api_key)
-    return True
+def _ai_ready() -> bool:
+    if llm_service.is_ready("recommendation"):
+        return True
+    logger.warning("No AI model configured for recommendations (GEMINI_API_KEY / GROQ_API_KEY)")
+    return False
 
 
 def _build_prompt(
@@ -99,7 +97,7 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
 
     logger.info("Got %d Reddit posts, %d YouTube playlists", len(reddit_posts), len(yt_playlists))
 
-    if not _configure_gemini():
+    if not _ai_ready():
         # Graceful fallback: return top YouTube result without AI synthesis
         if yt_playlists:
             top = yt_playlists[0]
@@ -109,8 +107,9 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
                 "channel": top["channel"],
                 "thumbnail": top["thumbnail"],
                 "justification": (
-                    "Gemini API not configured — showing the top YouTube result by relevance. "
-                    "Add your GEMINI_API_KEY to unlock AI-powered recommendations that cross-reference "
+                    "AI not configured — showing the top YouTube result by relevance. "
+                    "Add a GEMINI_API_KEY or GROQ_API_KEY to unlock AI-powered recommendations "
+                    "that cross-reference "
                     "Reddit community sentiment."
                 ),
                 "reddit_signals": (
@@ -138,8 +137,8 @@ def get_recommendation(topic: str, level: str) -> Dict[str, Any]:
 
     raw_text = ""
     try:
-        # Same model list + fallback as lesson summaries (settings.GEMINI_MODELS).
-        raw_text = call_gemini(prompt).strip()
+        # Model chain + fallback from settings.AI_RECOMMENDATION_MODELS.
+        raw_text = call_llm("recommendation", prompt).strip()
 
         # Strip markdown code fences if present
         raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
