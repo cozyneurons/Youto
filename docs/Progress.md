@@ -227,3 +227,12 @@
 - **CLAUDE.md / CONTRIBUTING.md**: cron comes from `scheduled-jobs.yml`; BackgroundTasks do playlist import, metadata and emails (not transcripts); `ruff format --check` added to the local checks.
 - **SUGGESTIONS / SDLC_SETUP**: the cookies suggestion is marked replaced; LICENSE, scheduling and coverage items brought up to date; Netlify and the old `test.yml` triggers removed; a broken table row in `GRAPHIFY.md` fixed.
 - **Ops**: none. Docs only.
+
+## 36. AI Tutor: "Ask About This Video" (2026-12-18)
+- **What**: on a lesson page, the mascot's bubble now offers **Ask about this video**. It opens a chat panel beside the video. Learners ask a doubt, attach the moment the video is at ("Ask about 4:32") or type a time, and Gemini answers from the transcript plus its own knowledge. Cited times are buttons that play the video from there (on phones the panel minimises so the video shows). Videos without captions are answered from the title and description, marked as such. Full write-up: [`product/AI_TUTOR.md`](product/AI_TUTOR.md).
+- **Prompt size**: transcripts up to ~40,000 characters go in whole; longer ones send the passages around the moment, those sharing the question's rarest words, and the opening. No embeddings, no extra API.
+- **Data**: new table `tutor_messages` (chat per user and lesson, deleted with either) and column `users.guest_questions_used`; migration `a7d3c9e1f5b2`. Guest cleanup deletes guests' chats and chats on guests' lessons.
+- **API**: `GET/POST/DELETE /api/lessons/{id}/tutor`. 30 questions per user per hour; guests get 3.
+- **Config**: optional `TUTOR_GEMINI_MODELS` (empty uses `GEMINI_MODELS`). `llm_service.call_gemini` takes an optional `models` list.
+- **Tests**: `backend/tests/test_tutor.py` (37), `frontend/src/__tests__/TutorPanel.test.tsx`, `tutorText.test.ts`, `videoControl.test.ts`.
+- **Ops**: the deploy's migrate step creates the table; nothing to set by hand. Uses the existing `GEMINI_API_KEY` and transcript keys.

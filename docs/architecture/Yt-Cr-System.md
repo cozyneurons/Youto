@@ -109,6 +109,7 @@ Frontend ←→ Backend Communication:
 
 5. Summary & Quiz
    Frontend → POST /api/lessons/{id}/generate-summary · GET/POST /api/lessons/{id}/quiz
+             · GET/POST/DELETE /api/lessons/{id}/tutor (AI tutor chat)
    Backend → Fetch the transcript on demand (SerpApi, then Supadata), save it, call Gemini
    Response → summary / 10 multiple-choice questions (saved per lesson)
 ```
