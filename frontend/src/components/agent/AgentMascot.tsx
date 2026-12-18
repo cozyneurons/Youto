@@ -3,7 +3,7 @@ import type { AgentMood } from "../../store/agentStore";
 import { pupilOffset, type Point } from "./agentGeometry";
 
 /** The site's purple (`neo-purple`) with a lighter and a darker shade for the sphere. */
-export const AGENT_PURPLE = "#b99cff";
+const AGENT_PURPLE = "#b99cff";
 const PURPLE_LIGHT = "#d2bfff";
 const PURPLE_DARK = "#907ac7";
 const INK = "#171717";
