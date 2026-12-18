@@ -242,3 +242,10 @@
 - **Models**: new chain `AI_TUTOR_MODELS` (task `tutor` in `llm_service.call_llm`), default Gemma 4 31B, then Gemini 3.5 Flash-Lite, then Gemini 4 Hydrogen. Gemma first because it has the biggest free daily pool, so busy tutor use doesn't eat the quota summaries and quizzes run on; Groq is left out because a tutor prompt (up to ~10k tokens) is over its free 8K tokens a minute.
 - **Tests**: `backend/tests/test_tutor.py` (37), `frontend/src/__tests__/TutorPanel.test.tsx`, `tutorText.test.ts`, `videoControl.test.ts`.
 - **Ops**: the deploy's migrate step creates the table; nothing to set by hand. Uses the existing `GEMINI_API_KEY` and transcript keys.
+
+## 38. AI Tutor: Hide the Model's Thinking (2026-12-18)
+- **Bug**: the first live tutor answer showed Gemma 4's private thinking above the reply, a bullet list such as "User Role: Youto's AI tutor. Base on video? Yes. Language: English." The pinned `google-generativeai` SDK doesn't know the API's `thought` flag, so `response.text` joined the thinking onto the answer.
+- **Fix**: `llm_service` now drops response parts the API flags as thinking, for every AI feature (recommendations also fall back to Gemma 4). The tutor prompt also asks for the reply between `<answer>` and `</answer>`, and `tutor_service.extract_answer` keeps only that, so thinking written as plain text is dropped too.
+- **Tests**: regression tests with the exact reply seen in production (`test_tutor.py`) and with Gemini responses built from wire bytes, thinking parts included (`test_llm_models.py`).
+- **Ops**: nothing to set. Answers already saved with the thinking stay until the learner clears that chat.
+

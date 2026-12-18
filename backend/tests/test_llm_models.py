@@ -172,3 +172,69 @@ def test_phases_fall_back_to_equal_chunks_on_a_non_list_answer(providers, monkey
     providers["answers"]["openai/gpt-oss-20b"] = '{"phases": []}'
     phases = llm_service.generate_course_phases("Course", ["Intro", "Setup", "Deploy"])
     assert [p["phase_name"] for p in phases] == ["Phase 1", "Phase 2", "Phase 3"]
+
+
+# --- Thinking parts in Gemini answers --------------------------------------------------------
+
+
+def _wire_response(*parts: tuple[str, bool]):
+    """A Gemini response as the SDK gets it over gRPC: (text, thought) parts.
+
+    The pinned protos have no ``thought`` field, so it is written on the wire by hand
+    (field 11, varint) the way the API sends it.
+    """
+    from google.ai import generativelanguage as glm
+    from google.generativeai.types.generation_types import GenerateContentResponse
+
+    def field(number: int, data: bytes) -> bytes:
+        size, length = len(data), bytearray()
+        while True:
+            byte, size = size & 0x7F, size >> 7
+            length.append(byte | (0x80 if size else 0))
+            if not size:
+                break
+        return bytes([number << 3 | 2]) + bytes(length) + data
+
+    content = b"".join(
+        field(1, glm.Part.serialize(glm.Part(text=text)) + (b"\x58\x01" if thought else b""))
+        for text, thought in parts
+    )
+    raw = field(1, field(1, content))  # response.candidates[0].content
+    return GenerateContentResponse.from_response(glm.GenerateContentResponse.deserialize(raw))
+
+
+def test_gemini_thinking_parts_are_dropped_from_the_answer():
+    response = _wire_response(("* User Role: tutor.\n* Language: English.", True), ("Hi!", False))
+    assert "User Role" in response.text  # what the SDK alone would return
+    assert llm_service._answer_text(response) == "Hi!"
+
+
+def test_gemini_answer_without_thinking_is_unchanged():
+    response = _wire_response(("First part.", False), ("Second part.", False))
+    assert llm_service._answer_text(response) == "First part.\nSecond part."
+
+
+def test_gemini_answer_of_only_thinking_is_empty_so_the_next_model_is_tried(monkeypatch):
+    calls = []
+
+    class FakeModel:
+        def __init__(self, name):
+            self.name = name
+
+        def generate_content(self, prompt, generation_config=None):
+            calls.append(self.name)
+            if self.name == "gemma-4-31b-it":
+                return _wire_response(("Thinking about it...", True))
+            return _wire_response(("Answer.", False))
+
+    import google.generativeai as genai
+
+    monkeypatch.setattr(genai, "GenerativeModel", FakeModel)
+    monkeypatch.setattr(llm_service, "_gemini_ready", True)
+    monkeypatch.setattr(
+        llm_service.settings,
+        "AI_TUTOR_MODELS",
+        ["gemini:gemma-4-31b-it", "gemini:gemini-3.5-flash-lite"],
+    )
+    assert llm_service.call_llm("tutor", "Question?") == "Answer."
+    assert calls == ["gemma-4-31b-it", "gemini-3.5-flash-lite"]
