@@ -13,7 +13,6 @@ from app.config import settings
 from app.utils.logger import logger
 
 CACHE_TTL_DEFAULT = 86400  # 24 hours
-CACHE_TTL_PROGRESS = 300  # 5 minutes
 
 # Bound every Redis round trip: a hung Redis must not hang request threads.
 SOCKET_TIMEOUT_SECONDS = 2
@@ -95,24 +94,6 @@ def get_cached_curriculum(key: str) -> Optional[Any]:
         return json.loads(raw)
     except json.JSONDecodeError:
         return None
-
-
-def cache_progress(user_id: int, data: Any, ttl: int = CACHE_TTL_PROGRESS) -> None:
-    _set(f"progress:{user_id}", json.dumps(data), ttl)
-
-
-def get_cached_progress(user_id: int) -> Optional[Any]:
-    return get_cached_curriculum(f"progress:{user_id}")
-
-
-def invalidate_cache(key: str) -> None:
-    client = get_client()
-    if not client:
-        return
-    try:
-        client.delete(key)
-    except Exception as exc:
-        logger.debug("Redis DELETE error: %s", exc)
 
 
 class RedisUnavailableError(Exception):

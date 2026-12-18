@@ -61,21 +61,6 @@ def send_welcome_email(email: str, name: str) -> None:
     _send_email(email, subject, html_body)
 
 
-def send_course_completed(email: str, course_title: str) -> None:
-    subject = "Congratulations! Course Completed"
-    safe_title = html.escape(course_title)
-    html_body = f"""
-    <html>
-      <body>
-        <h2>You did it!</h2>
-        <p>You have successfully completed the course: <strong>{safe_title}</strong>.</p>
-        <p>Keep up the great work and start your next learning journey!</p>
-      </body>
-    </html>
-    """
-    _send_email(email, subject, html_body)
-
-
 def send_overdue_email(email: str, course_title: str) -> None:
     subject = "Reminder: Your Youto course is overdue!"
     safe_title = html.escape(course_title)
