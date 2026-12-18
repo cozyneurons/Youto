@@ -20,9 +20,13 @@ class ProgressUpdate(BaseModel):
     time_spent: int | None = None
 
 
+# progress.time_spent is a 32-bit INTEGER column; larger values would be a DB error (500).
+INT32_MAX = 2**31 - 1
+
+
 class WatchTimeUpdate(BaseModel):
     lesson_id: int
-    time_spent: int = Field(ge=0)
+    time_spent: int = Field(ge=0, le=INT32_MAX)
     watched_percentage: float = Field(ge=0, le=100)
 
 

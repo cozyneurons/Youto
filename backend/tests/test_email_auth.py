@@ -150,7 +150,7 @@ def test_signup_again_while_unverified_replaces_password_and_old_link(client, db
 # ── Verify email ─────────────────────────────────────────────────────────────
 
 
-def test_verify_email_logs_in_and_is_idempotent(client, db_session, outbox):
+def test_verify_email_logs_in_once(client, db_session, outbox):
     _signup(client)
     token = token_from_link(_last_link(outbox, "verify"))
 
@@ -163,8 +163,10 @@ def test_verify_email_logs_in_and_is_idempotent(client, db_session, outbox):
     assert _user(db_session).email_verified is True
     assert _login(client).status_code == 200
 
+    # Single use: a replayed link must not log anyone in again.
     again = _verify(client, token)
-    assert again.status_code == 200
+    assert again.status_code == 400
+    assert again.json()["detail"]["code"] == "already_verified"
     assert [k for k, _, _ in outbox].count("welcome") == 1
 
 

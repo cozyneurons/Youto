@@ -207,3 +207,10 @@
 ## 32. Public Code Map (2026-12-17)
 - The interactive code graph is now served by the frontend at `https://youto.app/code-graph.html` (file `frontend/public/code-graph.html`, ~2 MB, not part of the app bundle) and linked from the README, so anyone viewing the repo can open it in one click. Graph data refreshed from the latest `main`. Rebuild steps: `docs/architecture/GRAPHIFY.md`.
 - **Ops**: none.
+
+## 33. Security Hardening: Sessions, One-Time Links, Input Bounds (2026-12-18)
+- **Password reset ends old sessions**: refresh tokens now carry `pwh` (a fingerprint of the password hash, as reset links already do). `/api/auth/refresh` rejects a token whose `pwh` no longer matches, so a stolen refresh token stops working once the owner resets or changes the password. Tokens issued before this change have no `pwh`; they still refresh once and come back bound.
+- **Email verification links are single use**: `/api/auth/verify-email` used to be idempotent, so a leaked or forwarded link logged its holder in for 24 hours. A link for an already verified account now returns 400 `{code: "already_verified"}`; the verify page shows its message ("Please log in").
+- **Input bounds**: `PUT /api/users/profile` accepts only `http(s)` `avatar_url` values up to 2048 characters (it is rendered as an `<img src>` for course friends). `POST /api/progress/watch-time` caps `time_spent` at the 32-bit column maximum (was a 500 on Postgres).
+- **Tests**: `backend/tests/test_security_regressions.py`.
+- **Ops**: none. Users keep their sessions.
