@@ -21,7 +21,6 @@ from typing import Optional, Sequence
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.models.lesson import Lesson
 from app.models.transcript_segment import TranscriptSegment
 from app.models.tutor_message import TutorMessage
@@ -391,21 +390,15 @@ def build_prompt(
     )
 
 
-def tutor_models() -> list[str]:
-    """The Gemini models the tutor tries, in order (the one place to change them)."""
-    return list(settings.TUTOR_GEMINI_MODELS or settings.GEMINI_MODELS)
-
-
 def _answer(prompt: str) -> str:
+    # Models: settings.AI_TUTOR_MODELS, tried in order (see docs/architecture/AI_MODELS.md).
     try:
-        raw = llm_service.call_gemini(
-            prompt, generation_config=_GENERATION_CONFIG, models=tutor_models()
-        )
+        raw = llm_service.call_llm("tutor", prompt, generation_config=_GENERATION_CONFIG)
     except llm_service.GeminiQuotaError:
-        logger.warning("Gemini quota exhausted while answering a tutor question")
+        logger.warning("AI quota exhausted while answering a tutor question")
         raise HTTPException(status_code=503, detail=BUSY_DETAIL, headers={"Retry-After": "60"})
     except Exception as exc:
-        logger.error("Gemini tutor answer failed: %s", exc)
+        logger.error("AI tutor answer failed: %s", exc)
         raise HTTPException(status_code=503, detail=FAILED_DETAIL)
     if not raw or not raw.strip():
         raise HTTPException(status_code=503, detail=FAILED_DETAIL)
@@ -440,7 +433,7 @@ def ask(db: Session, lesson: Lesson, user: User, question: str, at_seconds: Opti
     quota once). A guest spends one tutor question, refunded if anything fails. Nothing
     is saved when it fails. Raises 503 when Gemini is unavailable or out of quota.
     """
-    if not llm_service.is_gemini_ready():
+    if not llm_service.is_ready("tutor"):
         raise HTTPException(status_code=503, detail=NOT_CONFIGURED_DETAIL)
 
     lesson_id, title, description = lesson.id, lesson.title, lesson.description

@@ -1,6 +1,10 @@
 """
-Gemini LLM integration for per-video transcript summarization.
-Requires GEMINI_API_KEY in .env. If not set, summarization is silently skipped.
+AI model calls for every AI feature, with per-feature model chains and fallback.
+
+Gemini (GEMINI_API_KEY) and Groq (GROQ_API_KEY) are both free tiers. Each feature
+tries its own list of models (settings.AI_<TASK>_MODELS) in order; a model whose
+provider has no key is skipped, so a missing key degrades a feature rather than
+breaking it.
 """
 
 from __future__ import annotations
@@ -55,7 +59,7 @@ def generate_summary(
     Prefers the transcript; falls back to title and description if transcript is unavailable.
     Returns an empty string if the API key is missing or generation fails.
     """
-    if not _gemini_ready:
+    if not is_ready("summary"):
         return ""
 
     prompt = ""
@@ -77,79 +81,177 @@ def generate_summary(
         return ""
 
     try:
-        return call_gemini(prompt)
+        return call_llm("summary", prompt)
     except Exception as exc:
-        logger.error("Gemini summary generation failed: %s", exc)
+        logger.error("AI summary generation failed: %s", exc)
         return ""
 
 
 class GeminiQuotaError(RuntimeError):
-    """Every Gemini model refused the call with 429 (the free-tier quota is used up)."""
+    """Every model in the chain refused the call with 429 (the free-tier quota is used up).
+
+    The name predates Groq support; it is raised for Groq 429s too.
+    """
+
+
+LLMQuotaError = GeminiQuotaError
+
+# One model chain per AI feature (settings.AI_<TASK>_MODELS). Each entry is
+# "provider:model"; a bare model name means Gemini.
+TASKS = ("summary", "quiz", "recommendation", "phases", "tutor")
+PROVIDERS = ("gemini", "groq")
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_TIMEOUT_SECONDS = 30.0
 
 
 def is_gemini_ready() -> bool:
     return _gemini_ready
 
 
-def call_gemini(
-    prompt: str, generation_config: dict | None = None, models: list[str] | None = None
-) -> str:
-    """Internal wrapper around the Gemini generative model API with model fallback.
+def _provider_ready(provider: str) -> bool:
+    if provider == "gemini":
+        return _gemini_ready
+    if provider == "groq":
+        return bool(settings.GROQ_API_KEY)
+    return False
 
-    ``models`` (default ``settings.GEMINI_MODELS``) are tried in order. Each model has its
-    own free-tier quota, so a 429 on one model moves on to the next. Raises
-    ``GeminiQuotaError`` when every model answered 429.
+
+def parse_model_entry(entry: str) -> tuple[str, str]:
+    """Split "groq:openai/gpt-oss-20b" into ("groq", "openai/gpt-oss-20b")."""
+    provider, sep, name = entry.strip().partition(":")
+    if not sep:
+        return "gemini", entry.strip()
+    return provider.strip().lower(), name.strip()
+
+
+def model_chain(task: str) -> list[tuple[str, str]]:
+    """The usable (provider, model) pairs for a task, in the order they are tried.
+
+    Entries whose provider has no API key, or that name an unknown provider, are skipped.
     """
-    import google.generativeai as genai  # noqa: F811
-    from google.api_core.exceptions import ResourceExhausted
+    if task not in TASKS:
+        raise ValueError(f"Unknown AI task: {task}")
+    chain = []
+    for entry in getattr(settings, f"AI_{task.upper()}_MODELS"):
+        provider, name = parse_model_entry(entry)
+        if provider not in PROVIDERS or not name:
+            logger.warning("Ignoring AI model entry %r for task %s", entry, task)
+            continue
+        if _provider_ready(provider):
+            chain.append((provider, name))
+    return chain
 
-    candidate_models = list(models or settings.GEMINI_MODELS)
-    last_err = None
+
+def is_ready(task: str) -> bool:
+    """Whether at least one model for this task has its API key configured."""
+    return bool(model_chain(task))
+
+
+def _call_gemini_model(model_name: str, prompt: str, generation_config: dict | None) -> str:
+    import google.generativeai as genai  # noqa: F811
+
+    model = genai.GenerativeModel(model_name)
+    if generation_config is None:
+        response = model.generate_content(prompt)
+    else:
+        response = model.generate_content(prompt, generation_config=generation_config)
+    # Raises ValueError when the response was blocked (e.g. safety filters).
+    return response.text.strip()
+
+
+def _call_groq_model(model_name: str, prompt: str, generation_config: dict | None) -> str:
+    """One Groq chat completion (OpenAI-compatible API) for a single prompt."""
+    import httpx
+
+    config = generation_config or {}
+    body: dict = {"model": model_name, "messages": [{"role": "user", "content": prompt}]}
+    if "temperature" in config:
+        body["temperature"] = config["temperature"]
+    if config.get("response_mime_type") == "application/json":
+        body["response_format"] = {"type": "json_object"}
+    if model_name.startswith("openai/gpt-oss"):
+        # Reasoning models: keep thinking short (fewer tokens against the free
+        # 8K-tokens-per-minute limit) and out of the answer.
+        body["reasoning_effort"] = "low"
+        body["include_reasoning"] = False
+    response = httpx.post(
+        GROQ_URL,
+        headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+        json=body,
+        timeout=GROQ_TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()
+    content = response.json()["choices"][0]["message"]["content"] or ""
+    return content.strip()
+
+
+def _is_quota_error(exc: Exception) -> bool:
+    from google.api_core.exceptions import ResourceExhausted
+    import httpx
+
+    if isinstance(exc, ResourceExhausted):
+        return True
+    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
+
+
+def _run_chain(
+    chain: list[tuple[str, str]], prompt: str, generation_config: dict | None, label: str
+) -> str:
+    """Try each model in turn; return the first non-empty answer.
+
+    Each model has its own free-tier quota, so a 429 on one moves on to the next.
+    Raises ``GeminiQuotaError`` when every model answered 429.
+    """
+    if not chain:
+        raise RuntimeError(f"No AI model is configured for {label}")
+    last_err: Exception | None = None
     quota_failures = 0
-    for model_name in candidate_models:
+    for provider, model_name in chain:
+        call = _call_groq_model if provider == "groq" else _call_gemini_model
         try:
-            model = genai.GenerativeModel(model_name)
-            if generation_config is None:
-                response = model.generate_content(prompt)
-            else:
-                response = model.generate_content(prompt, generation_config=generation_config)
-            try:
-                text = response.text.strip()
-            except ValueError as ve:
-                # Gemini raises ValueError when the response is blocked (e.g., safety filters)
-                logger.warning(
-                    "Gemini model %s returned a blocked response: %s. Trying next...",
-                    model_name,
-                    ve,
-                )
-                last_err = ve
-                continue
-            if not text:
-                logger.warning(
-                    "Gemini model %s returned an empty response. Trying next...", model_name
-                )
-                last_err = RuntimeError(f"Empty response from {model_name}")
-                continue
-            return text
-        except ResourceExhausted as exc:
-            quota_failures += 1
-            last_err = exc
-            logger.warning("Gemini model %s is rate limited: %s. Trying next...", model_name, exc)
+            text = call(model_name, prompt, generation_config)
         except Exception as exc:
             last_err = exc
-            logger.warning("Gemini model %s failed: %s. Trying next...", model_name, exc)
+            if _is_quota_error(exc):
+                quota_failures += 1
+                logger.warning("%s model %s is rate limited. Trying next...", provider, model_name)
+            else:
+                logger.warning("%s model %s failed: %s. Trying next...", provider, model_name, exc)
+            continue
+        if text:
+            return text
+        logger.warning(
+            "%s model %s returned an empty response. Trying next...", provider, model_name
+        )
+        last_err = RuntimeError(f"Empty response from {model_name}")
 
-    if candidate_models and quota_failures == len(candidate_models):
-        raise GeminiQuotaError("All Gemini models are rate limited") from last_err
-    raise last_err or RuntimeError("No Gemini models succeeded")
+    if quota_failures == len(chain):
+        raise GeminiQuotaError(f"Every model for {label} is rate limited") from last_err
+    raise last_err or RuntimeError(f"No model succeeded for {label}")
+
+
+def call_llm(task: str, prompt: str, generation_config: dict | None = None) -> str:
+    """Run a prompt through the model chain configured for one AI feature.
+
+    ``generation_config`` uses Gemini's keys. Groq models get ``temperature`` and JSON
+    mode (from ``response_mime_type``); schema-only options are ignored there.
+    """
+    return _run_chain(model_chain(task), prompt, generation_config, task)
+
+
+def call_gemini(prompt: str, generation_config: dict | None = None) -> str:
+    """Gemini-only chain from ``settings.GEMINI_MODELS``, for callers without a task."""
+    chain = [("gemini", name) for name in settings.GEMINI_MODELS]
+    return _run_chain(chain, prompt, generation_config, "Gemini")
 
 
 def generate_course_phases(playlist_title: str, video_titles: list[str]) -> list[dict]:
     """
-    Calls Groq API to intelligently group a list of video titles into logical phases.
+    Asks the "phases" model chain (Groq first by default) to group video titles into
+    logical phases. Falls back to equal-sized phases when no model is configured or the
+    answer is unusable.
     Returns a list of dicts: [{"video_index": 0, "phase_name": "Fundamentals"}, ...]
     """
-    import httpx
     import json
 
     if not video_titles:
@@ -162,8 +264,8 @@ def generate_course_phases(playlist_title: str, video_titles: list[str]) -> list
             for i in range(len(video_titles))
         ]
 
-    if not settings.GROQ_API_KEY:
-        logger.warning("GROQ_API_KEY not set — falling back to mathematical phasing")
+    if not is_ready("phases"):
+        logger.warning("No AI model configured for phases — falling back to equal phases")
         return get_fallback()
 
     titles_str = "\n".join(f"{i}: {title}" for i, title in enumerate(video_titles))
@@ -185,19 +287,7 @@ Each object must have exactly two keys:
 The array must have exactly one object for every video provided, in the exact same order.
 """
     try:
-        response = httpx.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
-            json={
-                "model": settings.GROQ_MODEL,
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.2,
-            },
-            timeout=15.0,
-        )
-        response.raise_for_status()
-        data = response.json()
-        content = data["choices"][0]["message"]["content"].strip()
+        content = call_llm("phases", prompt, generation_config={"temperature": 0.2})
 
         # Clean up markdown formatting if present
         if content.startswith("```json"):
@@ -208,7 +298,9 @@ The array must have exactly one object for every video provided, in the exact sa
             content = content[:-3]
 
         phases = json.loads(content.strip())
+        if not isinstance(phases, list) or not all(isinstance(p, dict) for p in phases):
+            raise ValueError("phases is not a JSON array of objects")
         return phases
     except Exception as exc:
-        logger.error("Groq phase generation failed: %s", exc)
+        logger.error("AI phase generation failed: %s", exc)
         return get_fallback()

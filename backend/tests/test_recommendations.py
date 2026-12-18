@@ -34,7 +34,7 @@ def upstream(monkeypatch):
     monkeypatch.setattr(
         recommendation_service, "search_playlists", lambda t, lvl: list(state["playlists"])
     )
-    monkeypatch.setattr(recommendation_service, "_configure_gemini", lambda: True)
+    monkeypatch.setattr(recommendation_service, "_ai_ready", lambda: True)
     return state
 
 
@@ -71,10 +71,10 @@ def test_blank_topic_after_stripping_is_rejected(auth_client, no_cache):
 
 
 def test_gemini_failure_is_generic_and_not_cached(auth_client, no_cache, upstream, monkeypatch):
-    def boom(prompt):
+    def boom(task, prompt):
         raise RuntimeError("secret-internal-detail")
 
-    monkeypatch.setattr(recommendation_service, "call_gemini", boom)
+    monkeypatch.setattr(recommendation_service, "call_llm", boom)
     resp = auth_client.get("/api/recommendations/?topic=python")
     assert resp.status_code == 503
     assert "secret" not in resp.text
@@ -82,7 +82,7 @@ def test_gemini_failure_is_generic_and_not_cached(auth_client, no_cache, upstrea
 
 
 def test_unparseable_gemini_reply_is_generic(auth_client, no_cache, upstream, monkeypatch):
-    monkeypatch.setattr(recommendation_service, "call_gemini", lambda p: "not json at all")
+    monkeypatch.setattr(recommendation_service, "call_llm", lambda t, p: "not json at all")
     resp = auth_client.get("/api/recommendations/?topic=python")
     assert resp.status_code == 503
     assert "json" not in resp.text.lower()
@@ -96,8 +96,9 @@ def test_no_youtube_candidates_never_returns_gemini_url(
     calls = []
     monkeypatch.setattr(
         recommendation_service,
-        "call_gemini",
-        lambda p: calls.append(1) or '{"playlist_url": "https://evil.example/phish", "title": "t"}',
+        "call_llm",
+        lambda t, p: calls.append(1)
+        or '{"playlist_url": "https://evil.example/phish", "title": "t"}',
     )
     resp = auth_client.get("/api/recommendations/?topic=python")
     assert resp.status_code == 503
@@ -109,8 +110,8 @@ def test_no_youtube_candidates_never_returns_gemini_url(
 def test_invented_url_falls_back_to_youtube_result(auth_client, no_cache, upstream, monkeypatch):
     monkeypatch.setattr(
         recommendation_service,
-        "call_gemini",
-        lambda p: '{"playlist_url": "https://evil.example/x", "title": "Fake",'
+        "call_llm",
+        lambda t, p: '{"playlist_url": "https://evil.example/x", "title": "Fake",'
         ' "thumbnail": "https://evil.example/t.png", "justification": "j"}',
     )
     resp = auth_client.get("/api/recommendations/?topic=python")
@@ -124,7 +125,7 @@ def test_invented_url_falls_back_to_youtube_result(auth_client, no_cache, upstre
 
 def test_not_configured_maps_to_424(auth_client, no_cache, upstream, monkeypatch):
     upstream["playlists"] = []
-    monkeypatch.setattr(recommendation_service, "_configure_gemini", lambda: False)
+    monkeypatch.setattr(recommendation_service, "_ai_ready", lambda: False)
     monkeypatch.setattr(recommendation_service.settings, "YOUTUBE_API_KEY", "")
     resp = auth_client.get("/api/recommendations/?topic=python")
     assert resp.status_code == 424

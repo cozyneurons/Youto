@@ -44,16 +44,45 @@ class Settings(BaseSettings):
     SERPAPI_API_KEY: str = ""
     SUPADATA_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
-    # Tried in order until one answers (comma-separated or JSON list in env).
+    # Gemini-only fallback list for callers that don't name a feature (comma-separated
+    # or JSON list in env).
     GEMINI_MODELS: Union[List[str], str] = [
         "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
-        "gemini-flash-latest",
-        "gemini-3.5-flash",
+        "gemini-4-hydrogen",
     ]
-    # Models for the AI tutor, tried in order; empty means GEMINI_MODELS.
-    TUTOR_GEMINI_MODELS: Union[List[str], str] = []
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    # One model chain per AI feature, tried in order until one answers. Entries are
+    # "gemini:<model>" or "groq:<model>" (a bare name means Gemini). Every model has its
+    # own free-tier quota, so spreading features across models adds up. See
+    # docs/architecture/AI_MODELS.md for the free limits behind these defaults.
+    AI_SUMMARY_MODELS: Union[List[str], str] = [
+        "gemini:gemini-3.5-flash-lite",
+        "gemini:gemini-3.8-flash",
+        "gemini:gemini-4-hydrogen",
+    ]
+    AI_QUIZ_MODELS: Union[List[str], str] = [
+        "gemini:gemini-3.5-flash-lite",
+        "gemini:gemini-3.8-flash",
+        "gemini:gemini-4-hydrogen",
+    ]
+    AI_RECOMMENDATION_MODELS: Union[List[str], str] = [
+        "groq:openai/gpt-oss-120b",
+        "gemini:gemma-4-31b-it",
+        "gemini:gemini-3.5-flash-lite",
+    ]
+    AI_PHASES_MODELS: Union[List[str], str] = [
+        "groq:openai/gpt-oss-20b",
+        "groq:openai/gpt-oss-120b",
+        "gemini:gemini-3.5-flash-lite",
+    ]
+    # The AI tutor sends up to ~10k tokens of transcript per question, too much for Groq's
+    # free 8K tokens a minute. Gemma 4 has the biggest free daily pool (and 256K context),
+    # which keeps busy tutor use from eating the summary and quiz models' quota.
+    AI_TUTOR_MODELS: Union[List[str], str] = [
+        "gemini:gemma-4-31b-it",
+        "gemini:gemini-3.5-flash-lite",
+        "gemini:gemini-4-hydrogen",
+    ]
     GROQ_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
     # Extra origins allowed by pattern: this project's Vercel preview deployments only.
@@ -89,7 +118,16 @@ class Settings(BaseSettings):
             return value.replace("postgres://", "postgresql://", 1)
         return value
 
-    @field_validator("ALLOWED_ORIGINS", "GEMINI_MODELS", "TUTOR_GEMINI_MODELS", mode="before")
+    @field_validator(
+        "ALLOWED_ORIGINS",
+        "GEMINI_MODELS",
+        "AI_SUMMARY_MODELS",
+        "AI_QUIZ_MODELS",
+        "AI_RECOMMENDATION_MODELS",
+        "AI_PHASES_MODELS",
+        "AI_TUTOR_MODELS",
+        mode="before",
+    )
     @classmethod
     def parse_allowed_origins(cls, value: object) -> List[str]:
         if isinstance(value, str):

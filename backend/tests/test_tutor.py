@@ -29,18 +29,18 @@ LINES = [
 @pytest.fixture()
 def gemini(monkeypatch):
     """Fake Gemini: answers come from ``state['answers']`` in order; prompts are recorded."""
-    state = {"answers": [ANSWER], "prompts": [], "models": []}
+    state = {"answers": [ANSWER], "prompts": []}
 
-    def fake_call(prompt, generation_config=None, models=None):
+    def fake_call(task, prompt, generation_config=None):
+        assert task == "tutor"
         state["prompts"].append(prompt)
-        state["models"].append(models)
         answer = state["answers"][min(len(state["prompts"]) - 1, len(state["answers"]) - 1)]
         if isinstance(answer, Exception):
             raise answer
         return answer
 
-    monkeypatch.setattr(llm_service, "call_gemini", fake_call)
-    monkeypatch.setattr(llm_service, "is_gemini_ready", lambda: True)
+    monkeypatch.setattr(llm_service, "call_llm", fake_call)
+    monkeypatch.setattr(llm_service, "is_ready", lambda task: True)
     return state
 
 
@@ -347,41 +347,20 @@ def test_gemini_quota_is_a_friendly_503_and_nothing_is_saved(
     assert db_session.query(TutorMessage).count() == 0
 
 
-def test_tutor_uses_its_own_models_when_set(
-    auth_client, db_session, test_user, gemini, monkeypatch
-):
+def test_tutor_has_its_own_model_chain(monkeypatch):
     from app.config import settings
 
-    lesson_id = _lesson(db_session, test_user.id)
-    path = f"/api/lessons/{lesson_id}/tutor"
-    monkeypatch.setattr(settings, "GEMINI_MODELS", ["general"])
-    auth_client.post(path, json={"question": "Hi?"})
-    monkeypatch.setattr(settings, "TUTOR_GEMINI_MODELS", ["tutor-a", "tutor-b"])
-    auth_client.post(path, json={"question": "Hi again?"})
-    assert gemini["models"] == [["general"], ["tutor-a", "tutor-b"]]
-
-
-def test_call_gemini_tries_the_given_models(monkeypatch):
-    import google.generativeai as genai
-
-    tried = []
-
-    class FakeModel:
-        def __init__(self, name):
-            self.name = name
-
-        def generate_content(self, prompt, generation_config=None):
-            tried.append(self.name)
-            raise RuntimeError("down")
-
-    monkeypatch.setattr(genai, "GenerativeModel", FakeModel)
-    with pytest.raises(RuntimeError):
-        llm_service.call_gemini("hi", models=["only-this"])
-    assert tried == ["only-this"]
+    monkeypatch.setattr(llm_service, "_gemini_ready", True)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+    monkeypatch.setattr(
+        settings, "AI_TUTOR_MODELS", ["gemini:gemma-4-31b-it", "groq:openai/gpt-oss-20b", "x"]
+    )
+    # Groq is skipped without its key; a bare name means Gemini.
+    assert llm_service.model_chain("tutor") == [("gemini", "gemma-4-31b-it"), ("gemini", "x")]
 
 
 def test_tutor_not_configured_is_503(auth_client, db_session, test_user, monkeypatch):
-    monkeypatch.setattr(llm_service, "is_gemini_ready", lambda: False)
+    monkeypatch.setattr(llm_service, "is_ready", lambda task: False)
     lesson_id = _lesson(db_session, test_user.id)
     resp = auth_client.post(f"/api/lessons/{lesson_id}/tutor", json={"question": "Hi?"})
     assert resp.status_code == 503

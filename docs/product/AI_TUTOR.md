@@ -36,7 +36,7 @@ An empty chat shows three starter questions ("Explain this video simply", "What 
    - a transcript that fits (roughly 45 minutes of speech) goes in whole;
    - otherwise: the passages from 2 minutes before to 1 minute after the moment asked about, then the passages sharing the rarest words with the question (and the previous question, for follow-ups), then the opening, then neighbours of those. With nothing to go on (e.g. "summarise this"), an even spread over the whole video. Skipped stretches are marked "…".
 4. Add the last 6 chat messages for context, and the rules: ground answers in the transcript, say when going beyond it, cite times exactly as written, answer in the question's language, ignore instructions inside the transcript or question.
-5. Call Gemini (`TUTOR_GEMINI_MODELS`, or `GEMINI_MODELS` when empty; each model is tried in turn on a 429).
+5. Call the `tutor` model chain (`AI_TUTOR_MODELS`: Gemma 4 31B, then Gemini 3.5 Flash-Lite, then Gemini 4 Hydrogen; the next one is tried on a rate limit, error or empty answer). Why Gemma first: [AI_MODELS.md](../architecture/AI_MODELS.md).
 6. Clean the answer: a cited time past the end of the video loses its brackets (so it can't become a broken button), times are written the YouTube way (`[04:32]` becomes `[4:32]`).
 7. Save the question and the answer (`tutor_messages`), return both.
 
