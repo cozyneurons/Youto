@@ -2,6 +2,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 
 
+# progress.time_spent is a 32-bit INTEGER column; larger values would be a DB error (500).
+INT32_MAX = 2**31 - 1
+
+
 class ProgressResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -16,12 +20,8 @@ class ProgressResponse(BaseModel):
 
 
 class ProgressUpdate(BaseModel):
-    watched_percentage: float | None = None
-    time_spent: int | None = None
-
-
-# progress.time_spent is a 32-bit INTEGER column; larger values would be a DB error (500).
-INT32_MAX = 2**31 - 1
+    watched_percentage: float | None = Field(default=None, ge=0, le=100)
+    time_spent: int | None = Field(default=None, ge=0, le=INT32_MAX)
 
 
 class WatchTimeUpdate(BaseModel):

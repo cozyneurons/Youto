@@ -27,6 +27,7 @@ from app.services.auth_service import (
     create_session_refresh_token,
     hash_password,
     password_fingerprint_matches,
+    refresh_token_matches_password,
     verify_account_link_token,
     verify_login_password,
 )
@@ -36,6 +37,7 @@ from app.services.email_service import (
     send_verification_email,
     send_welcome_email,
 )
+from app.services import redis_service
 from app.services.google_oauth_service import GoogleProfile
 
 SIGNUP_MESSAGE = "Check your email to verify your account."
@@ -199,11 +201,31 @@ def forgot_password(db: Session, background_tasks: BackgroundTasks, email: str) 
 def reset_password(db: Session, token: str, password: str) -> User:
     """Set a new password from a reset link; the changed hash invalidates the link."""
     user = _user_from_link_token(db, token, PASSWORD_RESET_TOKEN_TYPE)
+    # Refresh tokens issued before ``pwh`` binding can't be matched to a password, so
+    # record the reset first; if Redis is down the reset fails rather than half-works.
+    try:
+        redis_service.mark_password_reset(user.id, settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    except redis_service.RedisUnavailableError:
+        raise HTTPException(status_code=503, detail="Service temporarily unavailable")
     user.password_hash = hash_password(password)
     user.email_verified = True  # the link was delivered to this inbox
     db.commit()
     db.refresh(user)
     return user
+
+
+def refresh_token_allowed(payload: dict, user: User) -> bool:
+    """False when the refresh token predates the user's latest password reset.
+
+    Raises ``RedisUnavailableError`` for an unbound (pre-``pwh``) token when the reset
+    marker can't be read.
+    """
+    if not refresh_token_matches_password(payload, user.password_hash):
+        return False
+    if payload.get("pwh") is None:
+        # TODO(2027-01-20): drop once every pre-binding refresh token has expired (30 days).
+        return not redis_service.password_reset_marked(user.id)
+    return True
 
 
 def google_sign_in(db: Session, background_tasks: BackgroundTasks, profile: GoogleProfile) -> User:

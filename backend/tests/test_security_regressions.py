@@ -87,6 +87,46 @@ def test_refresh_token_without_password_binding_still_refreshes(
     assert rotated["pwh"] == auth_service.password_fingerprint(test_user.password_hash)
 
 
+def test_password_reset_revokes_refresh_tokens_without_password_binding(
+    client, db_session, outbox, revocation_store
+):
+    """A pre-binding token stolen before a reset must not refresh (and re-bind) after it."""
+    user = _verified_user(db_session)
+    stolen = auth_service.create_refresh_token({"sub": str(user.id)})
+
+    client.post("/api/auth/forgot-password", json={"email": EMAIL})
+    link = [link for kind, to, link in outbox if kind == "reset" and to == EMAIL][-1]
+    reset = client.post(
+        "/api/auth/reset-password",
+        json={"token": token_from_link(link), "password": "brand-new-password"},
+    )
+    assert reset.status_code == 200
+
+    assert _refresh(client, stolen).status_code == 401
+
+
+def test_password_reset_fails_closed_without_redis(client, db_session, outbox, monkeypatch):
+    """If the reset can't be recorded, the password isn't changed."""
+    from app.services import redis_service
+
+    def unavailable(user_id, ttl_days=30):
+        raise redis_service.RedisUnavailableError("down")
+
+    monkeypatch.setattr(redis_service, "mark_password_reset", unavailable)
+    user = _verified_user(db_session)
+    old_hash = user.password_hash
+
+    client.post("/api/auth/forgot-password", json={"email": EMAIL})
+    link = [link for kind, to, link in outbox if kind == "reset" and to == EMAIL][-1]
+    reset = client.post(
+        "/api/auth/reset-password",
+        json={"token": token_from_link(link), "password": "brand-new-password"},
+    )
+    assert reset.status_code == 503
+    db_session.refresh(user)
+    assert user.password_hash == old_hash
+
+
 # ── Email verification links are single use ──────────────────────────────────
 
 

@@ -139,8 +139,8 @@ def password_fingerprint_matches(password_hash: str, pwh: str) -> bool:
 def create_session_refresh_token(user_id: int, password_hash: str) -> str:
     """Refresh token bound to the user's current password (``pwh``).
 
-    A password change or reset changes the hash, so every refresh token issued before
-    it stops working: a stolen session can't outlive the owner resetting the password.
+    A password reset changes the hash, so every refresh token issued before it stops
+    working: a stolen session can't outlive the owner resetting the password.
     """
     return create_refresh_token({"sub": str(user_id), "pwh": password_fingerprint(password_hash)})
 
@@ -148,8 +148,8 @@ def create_session_refresh_token(user_id: int, password_hash: str) -> str:
 def refresh_token_matches_password(payload: dict, password_hash: str) -> bool:
     """False when a refresh token was issued for an earlier password of the user.
 
-    Tokens minted before the binding existed carry no ``pwh``; they are accepted and
-    replaced by a bound token on their next rotation.
+    Tokens minted before the binding existed carry no ``pwh``; they pass here, and
+    ``account_service.refresh_token_allowed`` rejects them after a password reset.
     """
     pwh = payload.get("pwh")
     if pwh is None:
