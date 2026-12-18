@@ -1,7 +1,7 @@
 """Guest demo accounts: creation under a daily cap, per-feature quotas, and cleanup.
 
 A guest gets every feature, but the expensive ones (playlist import, AI summary,
-course recommendation, AI quiz) only once each. Guests and all their data are deleted
+course recommendation, AI quiz) only once each, and a few AI tutor questions. Guests and all their data are deleted
 ``GUEST_TTL_HOURS`` after creation by the retry-extractions cron.
 """
 
@@ -18,6 +18,7 @@ from app.models.course_share import CourseShare
 from app.models.lesson import Lesson
 from app.models.notification import Notification
 from app.models.progress import Progress
+from app.models.tutor_message import TutorMessage
 from app.models.user import User
 from app.models.user_stats import UserStats
 from app.services import redis_service
@@ -26,20 +27,25 @@ from app.utils.logger import logger
 
 GUEST_EMAIL_DOMAIN = "guest.youto.invalid"
 GUEST_NAME = "Guest"
-# Uses of each metered feature a guest gets.
+# Uses of each metered feature a guest gets, unless _QUOTA_LIMITS says otherwise.
 GUEST_QUOTA_LIMIT = 1
+# One tutor answer is too little to try a chat, so guests get a few.
+GUEST_TUTOR_QUESTIONS = 3
 
 _QUOTA_COLUMNS = {
     "import": User.guest_imports_used,
     "summary": User.guest_summaries_used,
     "recommendation": User.guest_recommendations_used,
     "quiz": User.guest_quizzes_used,
+    "tutor": User.guest_questions_used,
 }
+_QUOTA_LIMITS = {"tutor": GUEST_TUTOR_QUESTIONS}
 _FEATURE_NAMES = {
     "import": "playlist import",
     "summary": "AI summary",
     "recommendation": "course recommendation",
     "quiz": "AI quiz",
+    "tutor": "AI tutor questions",
 }
 
 GUEST_CAP_DETAIL = {
@@ -99,9 +105,10 @@ def consume_guest_quota(db: Session, user: User, feature: str) -> None:
     column = _QUOTA_COLUMNS[feature]
     if not user.is_guest:
         return
+    limit = _QUOTA_LIMITS.get(feature, GUEST_QUOTA_LIMIT)
     result = db.execute(
         update(User)
-        .where(User.id == user.id, column < GUEST_QUOTA_LIMIT)
+        .where(User.id == user.id, column < limit)
         .values({column: column + 1})
         .execution_options(synchronize_session=False)
     )
@@ -131,7 +138,8 @@ def delete_expired_guests(db: Session, older_than_hours: int | None = None) -> i
 
     Rows are deleted children-first so it works with enforced foreign keys. Rows of
     regular users are only touched where they point at a guest's course (their
-    progress, notifications and share on it): such a user loses that shared course.
+    progress, notifications, tutor chats and share on it): such a user loses that
+    shared course.
     Returns the number of guests deleted.
     """
     hours = settings.GUEST_TTL_HOURS if older_than_hours is None else older_than_hours
@@ -162,15 +170,18 @@ def delete_expired_guests(db: Session, older_than_hours: int | None = None) -> i
     notification_filters = [Notification.user_id.in_(guest_ids)]
     share_filters = [CourseShare.owner_id.in_(guest_ids), CourseShare.friend_id.in_(guest_ids)]
     progress_filters = [Progress.user_id.in_(guest_ids)]
+    tutor_filters = [TutorMessage.user_id.in_(guest_ids)]
     if course_ids:
         notification_filters.append(Notification.course_id.in_(course_ids))
         share_filters.append(CourseShare.course_id.in_(course_ids))
     if lesson_ids:
         progress_filters.append(Progress.lesson_id.in_(lesson_ids))
+        tutor_filters.append(TutorMessage.lesson_id.in_(lesson_ids))
 
     delete(Notification, *notification_filters)
     delete(CourseShare, *share_filters)
     delete(Progress, *progress_filters)
+    delete(TutorMessage, *tutor_filters)
     if course_ids:
         delete(Lesson, Lesson.course_id.in_(course_ids))
         delete(Course, Course.id.in_(course_ids))

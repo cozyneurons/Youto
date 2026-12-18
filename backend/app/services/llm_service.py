@@ -98,7 +98,7 @@ LLMQuotaError = GeminiQuotaError
 
 # One model chain per AI feature (settings.AI_<TASK>_MODELS). Each entry is
 # "provider:model"; a bare model name means Gemini.
-TASKS = ("summary", "quiz", "recommendation", "phases")
+TASKS = ("summary", "quiz", "recommendation", "phases", "tutor")
 PROVIDERS = ("gemini", "groq")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_TIMEOUT_SECONDS = 30.0

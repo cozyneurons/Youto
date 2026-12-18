@@ -13,7 +13,7 @@ backend/
 │   │   ├── user.py                  # User model
 │   │   │   ├── id, email, password_hash, email_verified
 │   │   │   ├── name, avatar_url
-│   │   │   ├── is_guest, guest_{imports,summaries,recommendations,quizzes}_used
+│   │   │   ├── is_guest, guest_{imports,summaries,recommendations,quizzes,questions}_used
 │   │   │   ├── created_at, updated_at
 │   │   │   └── relationships: courses, progress, stats
 │   │   │
@@ -36,6 +36,7 @@ backend/
 │   │   │   └── relationships: course, progress, transcript_segments
 │   │   │
 │   │   ├── transcript_segment.py    # Timed transcript lines (position, start_ms, duration_ms, text)
+│   │   ├── tutor_message.py         # AI tutor chat turns (user_id, lesson_id, role, content, at_seconds, grounded)
 │   │   │
 │   │   ├── progress.py              # User progress tracking
 │   │   │   ├── id, user_id, lesson_id
@@ -92,7 +93,10 @@ backend/
 │   │   │   ├── GET /{id}/summary
 │   │   │   ├── POST /{id}/generate-summary
 │   │   │   ├── GET /{id}/quiz            # Saved quiz, if any
-│   │   │   └── POST /{id}/quiz           # Generate the 10-question quiz
+│   │   │   ├── POST /{id}/quiz           # Generate the 10-question quiz
+│   │   │   ├── GET /{id}/tutor           # The user's saved tutor chat on this lesson
+│   │   │   ├── POST /{id}/tutor          # Ask the AI tutor (optional at_seconds)
+│   │   │   └── DELETE /{id}/tutor        # Clear the user's tutor chat
 │   │   │
 │   │   ├── progress.py              # /api/progress/*
 │   │   │   ├── GET /user/{user_id}/course/{course_id}
@@ -127,6 +131,7 @@ backend/
 │   │   │   └── generate_course_phases(...)   # Groq phase grouping
 │   │   ├── summary_service.py       # Lesson summaries (transcript or metadata fallback, guest quota)
 │   │   ├── quiz_service.py          # get_or_generate_quiz(): 10 MCQs, saved per lesson
+│   │   ├── tutor_service.py         # ask(): transcript passages around the moment + Gemini, saved chat
 │   │   ├── playlist_import_service.py  # import_playlist_into_course()
 │   │   ├── recommendation_service.py   # Discover: YouTube search + Reddit sentiment + Gemini
 │   │   ├── youtube_search_service.py   # YouTube Data API playlist search
@@ -216,7 +221,7 @@ CREATE TABLE users (
     email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     is_guest BOOLEAN,             -- guest demo account
     guest_imports_used INTEGER,   -- also guest_summaries_used, guest_recommendations_used,
-                                  -- guest_quizzes_used
+                                  -- guest_quizzes_used, guest_questions_used
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
@@ -268,6 +273,18 @@ CREATE TABLE transcript_segments (
     start_ms INTEGER,
     duration_ms INTEGER,
     text TEXT
+);
+
+-- AI tutor chats: private per user and lesson, deleted with either
+CREATE TABLE tutor_messages (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    lesson_id INTEGER REFERENCES lessons(id) ON DELETE CASCADE,
+    role VARCHAR(16),          -- 'user' or 'assistant'
+    content TEXT,
+    at_seconds INTEGER,        -- the moment a question is about
+    grounded BOOLEAN,          -- answers: was the transcript available
+    created_at TIMESTAMP
 );
 
 -- User progress table

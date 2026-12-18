@@ -27,11 +27,11 @@ A simple sphere in the spirit of the Grok bot logo, drawn as one inline SVG (`vi
 - **Eyes follow the cursor** anywhere on the page (on touch screens, the last tap). The eyes stay on the sphere and move less when the cursor is right on top of it.
 - **Drag it anywhere**. A press that moves less than 5 px counts as a click. Where you leave it is remembered per browser (`localStorage["youto_agent_spot_v1"]`, saved as the distance from the bottom-right corner, so it stays put when the window resizes). It's always kept on screen.
 - **Click it** for a speech bubble:
-  - On a lesson page it asks "What shall we do with this video?" with **Summarise this video** and, when the video has captions, **Write me a quiz** (or **Quiz me on this video** once a quiz exists).
+  - On a lesson page it asks "What shall we do with this video?" with **Ask about this video** (opens the AI tutor chat, see [AI_TUTOR.md](./AI_TUTOR.md)), **Summarise this video** and, when the video has captions, **Write me a quiz** (or **Quiz me on this video** once a quiz exists).
   - Elsewhere it says what it can do. On the home page it also offers **Take the tour**.
   - **Back to my corner** appears once it has been moved.
 - **Flies to AI features**. When an AI feature runs, from its own button or from the bubble, the mascot flies next to that button, thinks with a short line in a bubble ("Reading the video…", "Writing 10 questions…", "Searching YouTube for you…"), then cheers ("Your summary is ready!") or looks sorry ("I couldn't summarise this one."), and after 1.8 s flies back. If the page scrolls, it follows. If the button disappears (replaced by the result), it stays where the button was until it goes home.
-  - Today: **Generate AI Summary** (lesson notes panel), **Generate quiz** / **New quiz** (lesson quiz card), **Find Best Course** (Discover).
+  - Today: **Generate AI Summary** (lesson notes panel), **Generate quiz** / **New quiz** (lesson quiz card), **Find Best Course** (Discover), and each tutor question (it sits beside the chat panel: "Thinking about your question…").
 - **Leads the guided tour** instead of the old yellow pointer: it waves beside the "Want a quick tour?" popup, flies to each step's element and looks at it, cheers "Have fun learning!" after **Finish**, and goes home straight away on **Skip** or **Not now**. See [GUIDED_TOUR.md](./GUIDED_TOUR.md).
 
 Placement next to an element: to its right, else its left, else on top of it, else under it; the first spot that fits on screen wins (`placeBeside` in `agentGeometry.ts`).

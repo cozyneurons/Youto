@@ -18,6 +18,7 @@ models that Groq hosts; they use the Groq key.
 | Quiz (JSON schema) | `AI_QUIZ_MODELS` | Gemini 3.5 Flash-Lite | Gemini 3.8 Flash | Gemini 4 Hydrogen |
 | Recommendations | `AI_RECOMMENDATION_MODELS` | Groq gpt-oss-120b | Gemma 4 31B | Gemini 3.5 Flash-Lite |
 | Phase grouping | `AI_PHASES_MODELS` | Groq gpt-oss-20b | Groq gpt-oss-120b | Gemini 3.5 Flash-Lite |
+| AI tutor ("Ask about this video") | `AI_TUTOR_MODELS` | Gemma 4 31B | Gemini 3.5 Flash-Lite | Gemini 4 Hydrogen |
 
 Code that doesn't name a feature (`call_gemini`) uses `GEMINI_MODELS`.
 
@@ -37,6 +38,9 @@ and Groq consoles. Gemini limits are per Google Cloud project and reset at midni
 - Summaries and quizzes send up to 60–100K characters of transcript, which does not fit Groq's
   8K tokens a minute, so they stay on Gemini. The quiz relies on Gemini's JSON schema mode.
 - Phase grouping and recommendations send short inputs, so Groq takes them and saves Gemini quota.
+- The tutor sends up to ~10k tokens of transcript per question and can be asked 30 times an hour
+  per user, so it starts on Gemma 4 (14,400 a day) instead of sharing Flash-Lite's 500 with
+  summaries and quizzes. Too big for Groq's 8K tokens a minute.
 - Groq gpt-oss requests use `reasoning_effort: low` and `include_reasoning: false`.
 - Groq retired `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` for free accounts on
   2026-08-16. Check [Groq deprecations](https://console.groq.com/docs/deprecations) when a

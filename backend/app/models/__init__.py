@@ -7,6 +7,7 @@ from app.models.user_stats import UserStats
 from app.models.notification import Notification
 from app.models.course_share import CourseShare
 from app.models.transcript_segment import TranscriptSegment
+from app.models.tutor_message import TutorMessage
 
 __all__ = [
     "User",
@@ -17,4 +18,5 @@ __all__ = [
     "Notification",
     "CourseShare",
     "TranscriptSegment",
+    "TutorMessage",
 ]

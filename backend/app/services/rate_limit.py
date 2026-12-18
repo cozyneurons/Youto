@@ -32,6 +32,7 @@ RESEND_VERIFICATION = Limit("resend-verification", max_hits=3, window_seconds=60
 FORGOT_PASSWORD = Limit("forgot-password", max_hits=3, window_seconds=60 * 60)
 GENERATE_SUMMARY = Limit("generate-summary", max_hits=20, window_seconds=60 * 60)
 GENERATE_QUIZ = Limit("generate-quiz", max_hits=10, window_seconds=60 * 60)
+ASK_TUTOR = Limit("ask-tutor", max_hits=30, window_seconds=60 * 60)
 RECOMMENDATIONS = Limit("recommendations", max_hits=10, window_seconds=60 * 60)
 PLAYLIST_EXTRACT = Limit("playlist-extract", max_hits=10, window_seconds=60 * 60)
 

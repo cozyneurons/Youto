@@ -48,8 +48,12 @@ frontend/
 │   │   │   ├── GuidedTour.tsx
 │   │   │   └── tourSteps.ts
 │   │   │
+│   │   ├── tutor/                    # "Ask about this video" (AI tutor)
+│   │   │   ├── TutorPanel.tsx        # Chat panel beside the video, saved chat, moment chip
+│   │   │   └── TutorAnswer.tsx       # Safe answer rendering, [m:ss] as play buttons
+│   │   │
 │   │   └── video/                    # Lesson page components
-│   │       ├── VideoPlayer.tsx       # YouTube embed wrapper
+│   │       ├── VideoPlayer.tsx       # YouTube embed wrapper (reports its time to playerStore)
 │   │       ├── NotesPanel.tsx        # Notes + AI summary panel
 │   │       ├── RichTextEditor.tsx    # TipTap editor with clickable timestamps
 │   │       └── QuizPanel.tsx         # Per-video AI multiple-choice quiz
@@ -75,6 +79,7 @@ frontend/
 │   │   ├── useAgentActions.ts        # Offer actions in the mascot's bubble
 │   │   ├── useCourse.ts              # Fetch course
 │   │   ├── useDemo.ts                # Start a guest demo
+│   │   ├── usePlayerClock.ts         # Follow the YouTube embed's current time
 │   │   ├── useProgress.ts            # Get user progress
 │   │   ├── useScrollReveal.ts        # Intersection observer for node reveal
 │   │   └── useVideoPlayer.ts         # Video player logic
@@ -87,6 +92,7 @@ frontend/
 │   │   ├── progressService.ts        # Track user progress
 │   │   ├── quizService.ts            # Get/generate lesson quizzes
 │   │   ├── recommendationService.ts  # Discover recommendations
+│   │   ├── tutorService.ts           # AI tutor chat: get, ask, clear
 │   │   └── uploadService.ts          # Import a YouTube playlist URL
 │   │
 │   ├── store/                        # Zustand state management
@@ -94,6 +100,7 @@ frontend/
 │   │   ├── authStore.ts              # User auth state
 │   │   ├── courseStore.ts            # Course/lesson data
 │   │   ├── notificationStore.ts      # In-app notifications
+│   │   ├── playerStore.ts            # The lesson video's current time
 │   │   ├── progressStore.ts          # User progress
 │   │   └── uiStore.ts                # Loading/error, sign-up prompt, tour
 │   │
@@ -103,6 +110,7 @@ frontend/
 │   │   ├── notification.ts
 │   │   ├── progress.ts
 │   │   ├── quiz.ts
+│   │   ├── tutor.ts
 │   │   └── user.ts
 │   │
 │   ├── utils/                        # Utility functions
@@ -163,7 +171,8 @@ App
 │   │   ├── Navbar
 │   │   ├── VideoPlayer (YouTube embed)
 │   │   ├── NotesPanel (TipTap RichTextEditor + AI summary)
-│   │   └── QuizPanel (AI multiple-choice quiz)
+│   │   ├── QuizPanel (AI multiple-choice quiz)
+│   │   └── TutorPanel (AI tutor chat, opened from the mascot)
 │   ├── DiscoverPage · ProfilePage · JoinCoursePage
 │   └── Login / Signup / VerifyEmail / ForgotPassword / ResetPassword
 ├── SignupPromptModal (guest demo; GuestBanner sits under the Navbar)
@@ -230,4 +239,7 @@ uiStore:
 
 agentStore:
 └── mascot mode, target, mood, message, actions; withAgent() wraps AI calls
+
+playerStore:
+└── currentTime (whole seconds, null until the embed reports), for the tutor's moment chip
 ```

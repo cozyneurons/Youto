@@ -10,10 +10,11 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 - **AI Quizzes**: Each lesson can generate a 10-question multiple-choice quiz from its transcript with Gemini (JSON output against a fixed schema). Questions appear one at a time with right/wrong feedback and an explanation, then a score. Quizzes are saved per lesson, so Gemini runs once per video; generation is limited to 10 per user per hour.
 - **Google OAuth Authentication**: Seamless, one-click sign-in and auto-signup using Google OAuth, integrated directly into the frontend and verified securely on the backend via Google's `userinfo` endpoint.
 - **Email & Password Accounts**: Sign up with email and password; the account works once the email is verified, with password reset by email. A Google sign-in for an unverified email takes the account over and discards its password.
-- **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary, one AI quiz and one course recommendation per guest (imports keep the first 15 videos). Guest accounts are deleted after 24 hours.
+- **AI Tutor ("Ask about this video")**: Click the mascot on a lesson and ask a doubt, optionally about the moment the video is at (or a time you type, like 4:32). The AI answers from the transcript around that moment plus its own knowledge, and every time it cites is a button that plays the video from there. Chats are saved per user and video; 30 questions per user per hour. See [docs/product/AI_TUTOR.md](docs/product/AI_TUTOR.md).
+- **Guest Demo**: Visitors can try everything without signing up: one playlist import, one AI summary, one AI quiz, three AI tutor questions and one course recommendation per guest (imports keep the first 15 videos). Guest accounts are deleted after 24 hours.
 - **Guided Tour**: A first-time, signed-out visitor is asked once whether they want a 6-step tour of the home page; the navbar's Tour button replays it.
 - **AI Mascot**: A little purple sphere in the corner whose eyes follow your cursor. Drag it anywhere; click it for the page's AI actions. It flies to whichever AI feature is working (summary, quiz, Discover) and leads the guided tour.
-- **Transcripts on Demand**: Transcripts (with timestamps) come from SerpApi, with Supadata as the backup, both on free tiers. They are fetched only when a quiz or summary needs one and then saved. Video metadata comes from yt-dlp and the YouTube Data API v3.
+- **Transcripts on Demand**: Transcripts (with timestamps) come from SerpApi, with Supadata as the backup, both on free tiers. They are fetched only when a quiz, summary or tutor question needs one and then saved. Video metadata comes from yt-dlp and the YouTube Data API v3.
 - **Curvy Path UI**: Visualize your course progress along a beautifully animated, winding SVG path. The dotted line dynamically turns green up to your currently active video!
 - **Course Discovery**: Find new courses: YouTube playlist search plus sentiment from historical Reddit data (Arctic Shift / PullPush), with Gemini picking the best playlist and saying why.
 
@@ -26,7 +27,7 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 | Backend | FastAPI (Python 3.11) + `BackgroundTasks` + Cron Recovery |
 | Database | PostgreSQL 16 (SQLAlchemy + Alembic) |
 | Cache | Redis 7 |
-| AI | Google Gemini (summaries, quizzes, recommendations) + Groq (playlist phase grouping) |
+| AI | Google Gemini and Gemma (summaries, quizzes, tutor answers, recommendations) + Groq (playlist phase grouping, recommendations) |
 | Video | yt-dlp, YouTube Data API v3, SerpApi & Supadata (transcripts) |
 | Sentiment | Arctic Shift (PullPush) for historical Reddit data |
 | Auth | JWT + bcrypt + Google OAuth (`@react-oauth/google`) |
@@ -178,6 +179,7 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `AI_SUMMARY_MODELS` / `AI_QUIZ_MODELS` | Models for AI summaries / quizzes, tried in order. Entries are `gemini:<model>` or `groq:<model>` (comma-separated or JSON list). See [AI_MODELS.md](docs/architecture/AI_MODELS.md) | `gemini:gemini-3.5-flash-lite,gemini:gemini-3.8-flash,gemini:gemini-4-hydrogen` |
 | `AI_RECOMMENDATION_MODELS` | Models for Discover recommendations | `groq:openai/gpt-oss-120b,gemini:gemma-4-31b-it,gemini:gemini-3.5-flash-lite` |
 | `AI_PHASES_MODELS` | Models for playlist phase grouping | `groq:openai/gpt-oss-20b,groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite` |
+| `AI_TUTOR_MODELS` | Models for the AI tutor ("Ask about this video") | `gemini:gemma-4-31b-it,gemini:gemini-3.5-flash-lite,gemini:gemini-4-hydrogen` |
 | `GEMINI_MODELS` | Gemini-only fallback list for code that doesn't name a feature | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-4-hydrogen` |
 | `GOOGLE_CLIENT_ID` | Client ID for Google OAuth login verification | *(required for Google OAuth)* |
 | `ALLOWED_ORIGINS` | CORS origins, as a JSON array or comma-separated list | `https://youto.app`, `https://www.youto.app`, `http://localhost:5173`, `http://localhost:3000` |

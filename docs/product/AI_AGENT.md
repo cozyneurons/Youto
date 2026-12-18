@@ -2,7 +2,7 @@
 
 Status: **planned, not built**. Everything here runs on the free Gemini tier plus the transcripts Youto already fetches (SerpApi, then Supadata). No paid services.
 
-Built today: per-video AI summary, per-video AI quiz (10 MCQs), Discover recommendations, Groq phase grouping. Summaries and quizzes are always written in English.
+Built today: per-video AI summary, per-video AI quiz (10 MCQs), the "Ask about this video" tutor ([AI_TUTOR.md](./AI_TUTOR.md)), Discover recommendations, Groq phase grouping. Summaries and quizzes are always written in English; the tutor answers in the language of the question.
 
 ## The agent icon (design)
 **The mascot is built**: see [AI_MASCOT.md](./AI_MASCOT.md). It rests bottom right, its eyes follow the cursor, it can be dragged, it flies to whichever AI feature is working, it leads the guided tour, and clicking it opens a speech bubble with the page's AI actions. The side panel and conversation thread below are still the plan for when the tutor and study coach arrive; the summary and quiz buttons stay where they are, and the bubble offers them too.
@@ -21,8 +21,8 @@ One floating button, the Youto agent, is the single entry point for every AI fea
 
 ## Feature ideas
 
-### 1. Ask this video (tutor)
-Chat with a video; every answer links to the timestamp it comes from.
+### 1. Ask this video (tutor): **built**, see [AI_TUTOR.md](./AI_TUTOR.md)
+Chat with a video; every answer links to the timestamp it comes from. Built as a chat panel opened from the mascot, saved per user and lesson (not per course), keyword retrieval plus the moment asked about.
 - How: retrieve the transcript segments nearest the question (keyword match first, embeddings later), send them with their `start_ms` to Gemini, and ask for answers that cite `[mm:ss]`. The UI turns citations into seek links (`utils/timestampParser.tsx` already parses timestamps).
 - Data: `transcript_segments` already stores timestamps.
 - Cost: one Gemini call per question; limit per user per hour.

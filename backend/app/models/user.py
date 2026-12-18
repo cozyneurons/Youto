@@ -21,6 +21,7 @@ class User(Base):
     guest_summaries_used = Column(Integer, nullable=False, default=0, server_default="0")
     guest_recommendations_used = Column(Integer, nullable=False, default=0, server_default="0")
     guest_quizzes_used = Column(Integer, nullable=False, default=0, server_default="0")
+    guest_questions_used = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

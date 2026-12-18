@@ -4,6 +4,7 @@ import Navbar from "../components/common/Navbar";
 import VideoPlayer from "../components/video/VideoPlayer";
 import NotesPanel from "../components/video/NotesPanel";
 import QuizPanel from "../components/video/QuizPanel";
+import TutorPanel from "../components/tutor/TutorPanel";
 import Loading from "../components/common/Loading";
 import { courseService } from "../services/courseService";
 import { useProgress } from "../hooks/useProgress";
@@ -57,11 +58,18 @@ export default function LessonPage() {
   const isCompleted = lesson ? !!completedLessons[lesson.id] : false;
   const [summaryRequested, setSummaryRequested] = useState(false);
   const clearSummaryRequest = useCallback(() => setSummaryRequested(false), []);
+  const [tutorOpen, setTutorOpen] = useState(false);
+  const closeTutor = useCallback(() => setTutorOpen(false), []);
 
-  // The AI mascot's speech bubble offers the summary for the open video.
+  // The AI mascot's speech bubble offers the tutor and the summary for the open video.
   useAgentActions(
     lesson
       ? [
+          {
+            id: "lesson-tutor",
+            label: "Ask about this video",
+            run: () => setTutorOpen(true),
+          },
           {
             id: "lesson-summary",
             label: "Summarise this video",
@@ -193,6 +201,7 @@ export default function LessonPage() {
           </div>
           <QuizPanel key={lesson.id} lessonId={lesson.id} />
         </div>
+        {tutorOpen && <TutorPanel key={lesson.id} lessonId={lesson.id} onClose={closeTutor} />}
         <div className="lesson-sidebar">
           <div className="sidebar-tabs">
             <button

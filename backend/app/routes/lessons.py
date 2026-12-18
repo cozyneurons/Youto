@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.middleware.auth_middleware import get_current_user
@@ -8,7 +8,8 @@ from app.models.lesson import Lesson
 from app.models.user import User
 from app.schemas.lesson import LessonResponse
 from app.schemas.quiz import GenerateQuizRequest, LessonQuizResponse
-from app.services import quiz_service, rate_limit, summary_service
+from app.schemas.tutor import AskTutorRequest, AskTutorResponse, TutorThreadResponse
+from app.services import quiz_service, rate_limit, summary_service, tutor_service
 from app.services.course_access import get_accessible_course, get_accessible_lesson
 from app.services.database import get_db
 
@@ -89,3 +90,39 @@ def generate_lesson_quiz(
         rate_limit.enforce(rate_limit.GENERATE_QUIZ, str(current_user.id))
     quiz = quiz_service.get_or_generate_quiz(db, lesson, current_user, regenerate)
     return {"quiz": quiz, "has_transcript": True}
+
+
+@router.get("/{lesson_id}/tutor", response_model=TutorThreadResponse)
+def get_tutor_chat(
+    lesson_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The current user's saved chat with the AI tutor about this lesson's video."""
+    lesson = get_accessible_lesson(db, lesson_id, current_user)
+    return tutor_service.get_thread(db, lesson, current_user)
+
+
+@router.post("/{lesson_id}/tutor", response_model=AskTutorResponse)
+def ask_tutor(
+    lesson_id: int,
+    body: AskTutorRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Ask the AI tutor about this lesson's video, optionally about a moment of it."""
+    lesson = get_accessible_lesson(db, lesson_id, current_user)
+    rate_limit.enforce(rate_limit.ASK_TUTOR, str(current_user.id))
+    return tutor_service.ask(db, lesson, current_user, body.question, body.at_seconds)
+
+
+@router.delete("/{lesson_id}/tutor", status_code=204)
+def clear_tutor_chat(
+    lesson_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Delete the current user's chat with the AI tutor about this lesson."""
+    lesson = get_accessible_lesson(db, lesson_id, current_user)
+    tutor_service.clear_thread(db, lesson, current_user)
+    return Response(status_code=204)

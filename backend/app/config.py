@@ -75,6 +75,14 @@ class Settings(BaseSettings):
         "groq:openai/gpt-oss-120b",
         "gemini:gemini-3.5-flash-lite",
     ]
+    # The AI tutor sends up to ~10k tokens of transcript per question, too much for Groq's
+    # free 8K tokens a minute. Gemma 4 has the biggest free daily pool (and 256K context),
+    # which keeps busy tutor use from eating the summary and quiz models' quota.
+    AI_TUTOR_MODELS: Union[List[str], str] = [
+        "gemini:gemma-4-31b-it",
+        "gemini:gemini-3.5-flash-lite",
+        "gemini:gemini-4-hydrogen",
+    ]
     GROQ_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
     # Extra origins allowed by pattern: this project's Vercel preview deployments only.
@@ -117,6 +125,7 @@ class Settings(BaseSettings):
         "AI_QUIZ_MODELS",
         "AI_RECOMMENDATION_MODELS",
         "AI_PHASES_MODELS",
+        "AI_TUTOR_MODELS",
         mode="before",
     )
     @classmethod

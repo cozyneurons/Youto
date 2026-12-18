@@ -19,7 +19,7 @@ interface UIState {
   closeTour: () => void;
 }
 
-const GUEST_FEATURES: readonly string[] = ["import", "summary", "recommendation", "quiz"];
+const GUEST_FEATURES: readonly string[] = ["import", "summary", "recommendation", "quiz", "tutor"];
 
 export const useUIStore = create<UIState>((set) => ({
   isLoading: false,
