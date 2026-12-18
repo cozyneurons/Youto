@@ -58,7 +58,9 @@ def test_summaries_are_always_written_in_english(monkeypatch):
 
     prompts = []
     monkeypatch.setattr(llm_service, "_gemini_ready", True)
-    monkeypatch.setattr(llm_service, "call_gemini", lambda prompt: prompts.append(prompt) or "ok")
+    monkeypatch.setattr(
+        llm_service, "call_llm", lambda task, prompt: prompts.append(prompt) or "ok"
+    )
     llm_service.generate_summary(transcript="Hola, hoy aprendemos sobre la fotosíntesis. " * 3)
     llm_service.generate_summary(title="Clase uno", description="Una descripción bastante larga.")
     assert len(prompts) == 2

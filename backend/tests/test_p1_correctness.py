@@ -162,10 +162,9 @@ def test_gemini_models_configurable(monkeypatch):
     assert Settings(_env_file=None).GEMINI_MODELS == ["model-a", "model-b"]
 
 
-def test_summary_and_recommendations_share_model_list(monkeypatch):
-    from app.services import llm_service, recommendation_service
+def test_call_gemini_tries_every_model_in_gemini_models(monkeypatch):
+    from app.services import llm_service
 
-    assert recommendation_service.call_gemini is llm_service.call_gemini
     tried = []
 
     class FakeModel:

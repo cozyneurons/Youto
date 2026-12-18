@@ -6,7 +6,7 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 
 - **Rich Text Note-Taking**: A fully-featured WYSIWYG editor (powered by TipTap) for taking complex notes with formatting, lists, highlights, and inline code.
 - **Interactive Timestamps**: Type a timestamp (e.g. `01:23`) in your notes, and it automatically becomes a clickable button that jumps the video to that exact moment—even if it's styled or highlighted!
-- **AI Video Summaries & Course Phasing**: Uses Google Gemini (`gemini-3.5-flash-lite` with automatic fallback models) to summarize lessons from transcripts (or video metadata/title when transcripts are unavailable), plus Groq (`llama-3.1-8b-instant`) for grouping playlists into logical modules.
+- **AI Video Summaries & Course Phasing**: Each AI feature has its own chain of free models (Gemini Flash-Lite, Gemma 4, Gemini 4 Hydrogen, Groq gpt-oss) with automatic fallback, see [AI_MODELS.md](docs/architecture/AI_MODELS.md). Summaries come from transcripts (or video metadata/title when transcripts are unavailable), and Groq groups playlists into logical modules.
 - **AI Quizzes**: Each lesson can generate a 10-question multiple-choice quiz from its transcript with Gemini (JSON output against a fixed schema). Questions appear one at a time with right/wrong feedback and an explanation, then a score. Quizzes are saved per lesson, so Gemini runs once per video; generation is limited to 10 per user per hour.
 - **Google OAuth Authentication**: Seamless, one-click sign-in and auto-signup using Google OAuth, integrated directly into the frontend and verified securely on the backend via Google's `userinfo` endpoint.
 - **Email & Password Accounts**: Sign up with email and password; the account works once the email is verified, with password reset by email. A Google sign-in for an unverified email takes the account over and discards its password.
@@ -174,9 +174,11 @@ Backend settings are read in `backend/app/config.py` (plus `LOG_*` in `app/utils
 | `SERPAPI_API_KEY` | SerpApi key for transcripts (free: 250 a month, 50 an hour). Tried first | *(empty)* |
 | `SUPADATA_API_KEY` | Supadata key, the transcript backup (free: 100 a month) | *(empty)* |
 | `GEMINI_API_KEY` | Google Gemini API key | *(required for summaries and AI recommendations)* |
-| `GEMINI_MODELS` | Gemini models tried in order (comma-separated or JSON list) | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-flash-latest,gemini-3.5-flash` |
-| `GROQ_API_KEY` | Groq API key for playlist phase grouping | *(empty: grouping falls back)* |
-| `GROQ_MODEL` | Groq model for playlist phase grouping | `llama-3.1-8b-instant` |
+| `GROQ_API_KEY` | Groq API key (free). Used first for phase grouping and recommendations | *(empty: those features use Gemini, and phases fall back to equal chunks if neither key is set)* |
+| `AI_SUMMARY_MODELS` / `AI_QUIZ_MODELS` | Models for AI summaries / quizzes, tried in order. Entries are `gemini:<model>` or `groq:<model>` (comma-separated or JSON list). See [AI_MODELS.md](docs/architecture/AI_MODELS.md) | `gemini:gemini-3.5-flash-lite,gemini:gemini-3.8-flash,gemini:gemini-4-hydrogen` |
+| `AI_RECOMMENDATION_MODELS` | Models for Discover recommendations | `groq:openai/gpt-oss-120b,gemini:gemma-4-31b-it,gemini:gemini-3.5-flash-lite` |
+| `AI_PHASES_MODELS` | Models for playlist phase grouping | `groq:openai/gpt-oss-20b,groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite` |
+| `GEMINI_MODELS` | Gemini-only fallback list for code that doesn't name a feature | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-4-hydrogen` |
 | `GOOGLE_CLIENT_ID` | Client ID for Google OAuth login verification | *(required for Google OAuth)* |
 | `ALLOWED_ORIGINS` | CORS origins, as a JSON array or comma-separated list | `https://youto.app`, `https://www.youto.app`, `http://localhost:5173`, `http://localhost:3000` |
 | `CORS_ORIGIN_REGEX` | Extra origins by regex (empty disables) | this project's Vercel previews: `^https://youto-[a-z0-9-]+-cozyneurons-projects\.vercel\.app$` |
