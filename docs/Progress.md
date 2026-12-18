@@ -249,3 +249,7 @@
 - **Tests**: regression tests with the exact reply seen in production (`test_tutor.py`) and with Gemini responses built from wire bytes, thinking parts included (`test_llm_models.py`).
 - **Ops**: nothing to set. Answers already saved with the thinking stay until the learner clears that chat.
 
+
+## 39. AI Study Coach: Full Plan (2026-12-18)
+- **Docs only**: [docs/product/STUDY_COACH.md](product/STUDY_COACH.md) plans the study coach end to end: storing quiz attempts (answers are graded only in the browser today), flashcards from wrong answers with Leitner spaced review, coach plans from quiz mistakes and tutor questions (Gemini 4 Hydrogen first with a site-wide daily budget, then Gemma 4, then Groq gpt-oss-120b), timestamps taken only from stored transcript segments, endpoints, authorization, rate limits, guest rules, mascot UI, reminders and opt-in email, privacy, cost and a five-phase rollout with open questions.
+- **Ops**: nothing to set. No code changed.
