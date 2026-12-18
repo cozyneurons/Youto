@@ -152,6 +152,35 @@ def test_ask_answers_from_the_timestamped_transcript_and_saves_the_chat(
     assert chat[1]["content"] == body["answer"]["content"]
 
 
+# What Gemma 4 sent in production (2026-12-18): its checklist of the prompt's rules, then
+# the reply. Only the reply may reach the student.
+LEAKED_REASONING = (
+    "* User Role: Youto's AI tutor.\n"
+    '* Student Question: "explain how this thing at 2:33 happended"\n'
+    "* Base on video? Yes.\n"
+    "* Add own knowledge? Yes.\n"
+    "* Cite moments? Yes, e.g. [2:35].\n"
+    "* Language: English.\n"
+)
+REPLY = (
+    "At [2:35], the browser refreshes on its own because of **Fast Refresh**: the dev "
+    "server sees the saved file and swaps in the new code."
+)
+
+
+def test_the_models_reasoning_never_reaches_the_student(auth_client, db_session, test_user, gemini):
+    gemini["answers"] = [f"{LEAKED_REASONING}\n<answer>\n{REPLY}\n</answer>"]
+    lesson_id = _lesson(db_session, test_user.id)
+    resp = auth_client.post(
+        f"/api/lessons/{lesson_id}/tutor", json={"question": "explain this", "at_seconds": 153}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["answer"]["content"] == REPLY
+    assert "<answer>" in gemini["prompts"][0]
+    chat = auth_client.get(f"/api/lessons/{lesson_id}/tutor").json()["messages"]
+    assert chat[1]["content"] == REPLY
+
+
 def test_attached_moment_is_saved_and_given_to_the_tutor(
     auth_client, db_session, test_user, gemini
 ):
@@ -463,6 +492,25 @@ def test_clean_answer_normalises_citations_and_drops_impossible_ones():
     text = "See [04:32], [1:02:03] and [9:99]. Also [20:00]."
     assert tutor_service.clean_answer(text, 1200) == "See [4:32], 1:02:03 and [9:99]. Also [20:00]."
     assert tutor_service.clean_answer(" [4:32] ", None) == "[4:32]"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        f"{LEAKED_REASONING}<answer>{REPLY}</answer>",
+        # A plan that mentions or drafts the tags first: the last block is the reply.
+        f"Plan: write it inside <answer> tags.\n<answer>draft</answer>\n<answer>{REPLY}</answer>",
+        # Cut off before the closing tag.
+        f"{LEAKED_REASONING}<ANSWER>\n{REPLY}",
+        # An empty last block doesn't hide the reply before it.
+        f"<answer>{REPLY}</answer>\n<answer> </answer>",
+        # No tags at all: the whole text is the reply.
+        REPLY,
+        f"{REPLY}</answer>",
+    ],
+)
+def test_extract_answer_keeps_only_the_reply(raw):
+    assert tutor_service.extract_answer(raw) == REPLY
 
 
 def test_timed_passages_group_caption_lines():

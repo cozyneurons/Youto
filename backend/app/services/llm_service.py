@@ -155,8 +155,51 @@ def _call_gemini_model(model_name: str, prompt: str, generation_config: dict | N
         response = model.generate_content(prompt)
     else:
         response = model.generate_content(prompt, generation_config=generation_config)
+    return _answer_text(response)
+
+
+# Part.thought in google.ai.generativelanguage v1beta (content.proto).
+_THOUGHT_FIELD_NUMBER = 11
+
+
+def _is_thought(part) -> bool:
+    """Whether a response part is the model's thinking rather than its answer.
+
+    The pinned SDK's protos predate the ``thought`` flag, so it arrives as an unknown
+    field (kept by protobuf when the response is parsed from the wire) instead of an
+    attribute. A newer SDK that knows the field exposes it directly.
+    """
+    if "thought" in type(part).meta.fields:
+        return bool(part.thought)
+    from google.protobuf.unknown_fields import UnknownFieldSet
+
+    raw = type(part).pb(part)
+    return any(
+        field.field_number == _THOUGHT_FIELD_NUMBER and field.wire_type == 0 and field.data
+        for field in UnknownFieldSet(raw)
+    )
+
+
+def _answer_text(response) -> str:
+    """A Gemini response's text without the model's thinking.
+
+    Thinking models such as Gemma 4 send their reasoning as extra text parts flagged
+    ``thought``, and the SDK's ``response.text`` joins those onto the answer, so users
+    would see the model's private notes. Those parts are dropped here.
+    """
     # Raises ValueError when the response was blocked (e.g. safety filters).
-    return response.text.strip()
+    text = response.text
+    try:
+        parts = list(response.parts)
+        thoughts = [_is_thought(part) for part in parts]
+    except Exception as exc:  # never lose an answer over this check
+        logger.warning("Couldn't check a Gemini response for thinking parts: %s", exc)
+        return text.strip()
+    if not any(thoughts):
+        return text.strip()
+    kept = [part.text for part, thought in zip(parts, thoughts) if not thought and "text" in part]
+    logger.info("Dropped %d thinking part(s) from a Gemini answer", sum(thoughts))
+    return "\n".join(kept).strip()
 
 
 def _call_groq_model(model_name: str, prompt: str, generation_config: dict | None) -> str:

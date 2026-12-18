@@ -42,6 +42,11 @@ and Groq consoles. Gemini limits are per Google Cloud project and reset at midni
   per user, so it starts on Gemma 4 (14,400 a day) instead of sharing Flash-Lite's 500 with
   summaries and quizzes. Too big for Groq's 8K tokens a minute.
 - Groq gpt-oss requests use `reasoning_effort: low` and `include_reasoning: false`.
+- Gemma 4 thinks before answering and can't be told not to through the pinned
+  `google-generativeai` SDK, which also joins the thinking onto `response.text`. The API flags
+  thinking parts (`thought`, Part field 11), so `llm_service._answer_text` drops them for every
+  feature. A model that answers with thinking only counts as an empty answer and the next model
+  is tried.
 - Groq retired `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` for free accounts on
   2026-08-16. Check [Groq deprecations](https://console.groq.com/docs/deprecations) when a
   Groq model starts failing.
