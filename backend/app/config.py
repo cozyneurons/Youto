@@ -51,6 +51,8 @@ class Settings(BaseSettings):
         "gemini-flash-latest",
         "gemini-3.5-flash",
     ]
+    # Models for the AI tutor, tried in order; empty means GEMINI_MODELS.
+    TUTOR_GEMINI_MODELS: Union[List[str], str] = []
     GROQ_MODEL: str = "llama-3.1-8b-instant"
     GROQ_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
@@ -87,7 +89,7 @@ class Settings(BaseSettings):
             return value.replace("postgres://", "postgresql://", 1)
         return value
 
-    @field_validator("ALLOWED_ORIGINS", "GEMINI_MODELS", mode="before")
+    @field_validator("ALLOWED_ORIGINS", "GEMINI_MODELS", "TUTOR_GEMINI_MODELS", mode="before")
     @classmethod
     def parse_allowed_origins(cls, value: object) -> List[str]:
         if isinstance(value, str):

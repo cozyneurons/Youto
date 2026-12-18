@@ -91,16 +91,19 @@ def is_gemini_ready() -> bool:
     return _gemini_ready
 
 
-def call_gemini(prompt: str, generation_config: dict | None = None) -> str:
+def call_gemini(
+    prompt: str, generation_config: dict | None = None, models: list[str] | None = None
+) -> str:
     """Internal wrapper around the Gemini generative model API with model fallback.
 
-    Each model has its own free-tier quota, so a 429 on one model moves on to the
-    next. Raises ``GeminiQuotaError`` when every model answered 429.
+    ``models`` (default ``settings.GEMINI_MODELS``) are tried in order. Each model has its
+    own free-tier quota, so a 429 on one model moves on to the next. Raises
+    ``GeminiQuotaError`` when every model answered 429.
     """
     import google.generativeai as genai  # noqa: F811
     from google.api_core.exceptions import ResourceExhausted
 
-    candidate_models = list(settings.GEMINI_MODELS)
+    candidate_models = list(models or settings.GEMINI_MODELS)
     last_err = None
     quota_failures = 0
     for model_name in candidate_models:
