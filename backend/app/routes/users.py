@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.middleware.auth_middleware import get_current_user
@@ -13,7 +13,15 @@ router = APIRouter()
 
 class ProfileUpdate(BaseModel):
     name: str | None = Field(None, max_length=100)
-    avatar_url: str | None = None
+    # Shown to course friends as an <img src>: only bounded http(s) URLs are stored.
+    avatar_url: str | None = Field(None, max_length=2048)
+
+    @field_validator("avatar_url")
+    @classmethod
+    def _http_avatar_url(cls, value: str | None) -> str | None:
+        if value and not value.lower().startswith(("https://", "http://")):
+            raise ValueError("avatar_url must be an http(s) URL")
+        return value
 
 
 @router.get("/profile", response_model=UserResponse)

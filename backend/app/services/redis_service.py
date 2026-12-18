@@ -13,7 +13,6 @@ from app.config import settings
 from app.utils.logger import logger
 
 CACHE_TTL_DEFAULT = 86400  # 24 hours
-CACHE_TTL_PROGRESS = 300  # 5 minutes
 
 # Bound every Redis round trip: a hung Redis must not hang request threads.
 SOCKET_TIMEOUT_SECONDS = 2
@@ -97,24 +96,6 @@ def get_cached_curriculum(key: str) -> Optional[Any]:
         return None
 
 
-def cache_progress(user_id: int, data: Any, ttl: int = CACHE_TTL_PROGRESS) -> None:
-    _set(f"progress:{user_id}", json.dumps(data), ttl)
-
-
-def get_cached_progress(user_id: int) -> Optional[Any]:
-    return get_cached_curriculum(f"progress:{user_id}")
-
-
-def invalidate_cache(key: str) -> None:
-    client = get_client()
-    if not client:
-        return
-    try:
-        client.delete(key)
-    except Exception as exc:
-        logger.debug("Redis DELETE error: %s", exc)
-
-
 class RedisUnavailableError(Exception):
     pass
 
@@ -152,6 +133,38 @@ def consume_refresh_token(jti: str, ttl_days: int = 30) -> bool:
         logger.error("Redis error consuming refresh token: %s", exc)
         raise RedisUnavailableError("Redis encountered an error") from exc
     return bool(created)
+
+
+def _password_reset_key(user_id: int) -> str:
+    return f"pw_reset:{user_id}"
+
+
+def mark_password_reset(user_id: int, ttl_days: int = 30) -> None:
+    """Record that ``user_id`` reset their password, for refresh tokens without ``pwh``.
+
+    Raises instead of failing silently: a reset that believes old sessions ended when
+    they didn't would leave a stolen refresh token usable.
+    """
+    client = get_client()
+    if not client:
+        raise RedisUnavailableError("Redis is not configured or unavailable")
+    try:
+        client.setex(_password_reset_key(user_id), ttl_days * 24 * 60 * 60, "1")
+    except Exception as exc:
+        logger.error("Redis error marking password reset: %s", exc)
+        raise RedisUnavailableError("Redis encountered an error") from exc
+
+
+def password_reset_marked(user_id: int) -> bool:
+    """True if ``user_id`` reset their password within the refresh-token lifetime."""
+    client = get_client()
+    if not client:
+        raise RedisUnavailableError("Redis is not configured or unavailable")
+    try:
+        return bool(client.exists(_password_reset_key(user_id)))
+    except Exception as exc:
+        logger.error("Redis error reading password reset marker: %s", exc)
+        raise RedisUnavailableError("Redis encountered an error") from exc
 
 
 def incr_with_ttl(key: str, ttl_seconds: int) -> int:

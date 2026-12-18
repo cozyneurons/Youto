@@ -48,7 +48,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           className={`toolbar-btn ${state.isItalic ? "is-active" : ""}`}
           title="Italic (Ctrl+I)"
         >
-          <span style={{ fontStyle: "italic" }}>I</span>
+          <span className="italic">I</span>
         </button>
         <button
           onClick={() => editor.chain().focus().toggleUnderline().run()}

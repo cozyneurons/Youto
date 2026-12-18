@@ -11,18 +11,6 @@ export function formatDuration(seconds: number | null | undefined): string {
 }
 
 /**
- * Format a date string to a readable date
- */
-export function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return "";
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-/**
  * Extract YouTube video ID from a URL
  */
 export function extractVideoId(url: string | null | undefined): string {

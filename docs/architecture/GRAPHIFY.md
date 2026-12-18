@@ -15,7 +15,6 @@ your machine. No LLM, no API key, nothing is sent anywhere.
 |---|---|---|
 | `graphify-out/graph.json` | ~2 MB | The full graph. All `graphify` query commands read this. |
 | `graphify-out/GRAPH_REPORT.md` | ~30 KB | Most-connected nodes, subsystems, surprising links, import cycles. |
-
 | `frontend/public/code-graph.html` | ~2 MB | Copy of the interactive viewer (`graph.html`). Vercel serves it at **https://youto.app/code-graph.html**, linked from the README. |
 
 Not committed (`.gitignore`): `graphify-out/graph.html` (the copy above is the committed one),

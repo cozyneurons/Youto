@@ -1,10 +1,12 @@
 # YouTube Course Converter - Complete Architecture
 
+> **Status: historical v2 plan (kept for reference).** The file trees, schema and flows below describe the plan, not today's code. For the current architecture see [Frontend](./Yt-Cr-Frontend.md), [Backend](./Yt-Cr-Backend.md) and [System](./Yt-Cr-System.md), or the [code graph](./GRAPHIFY.md). Corrected here only where the plan would mislead about deploys.
+
 ## 📁 Project Root Structure
 
 ```
 Youto/
-├── frontend/                          # React Vite application (Vercel / Netlify)
+├── frontend/                          # React Vite application (Vercel)
 ├── backend/                           # FastAPI application (AWS EC2 Docker)
 ├── docs/                              # Architecture, deployment, progress, SDLC docs
 ├── .github/
@@ -591,16 +593,15 @@ Developer:
 GitHub Actions Workflow (.github/workflows/build-and-deploy.yml):
 1. Checkout code
 2. Run backend tests (pytest) & frontend typecheck (tsc --noEmit)
-3. Build backend & frontend Docker images
-4. Tag images: :latest and :<commit-sha>
-5. Push to GitHub Container Registry (ghcr.io/cozyneurons/youto)
-6. Scan images with Trivy (CRITICAL, HIGH)
-7. SSH into AWS EC2 (ap-southeast-2)
-8. Execute deploy script:
-   - docker compose pull
+3. Build the backend Docker image (the frontend ships via Vercel)
+4. Scan it with Trivy (fail on fixable CRITICAL) BEFORE pushing
+5. Push ghcr.io/cozyneurons/youto/backend:<commit-sha> and :latest
+6. SSH into AWS EC2 (ap-southeast-2)
+7. Execute deploy script:
+   - docker compose -f docker-compose.prod.yml pull backend
+   - Run Alembic migrations (alembic upgrade head) BEFORE swapping containers
    - docker compose up -d --remove-orphans
-   - Run Alembic migrations (alembic upgrade head)
-   - Health check at https://api.youto.app/api/health
+   - Health check (/api/ready); roll back to the previous image if unhealthy
 
 AWS EC2 (t3.small, ap-southeast-2):
 - Docker container pulls backend image
@@ -608,15 +609,15 @@ AWS EC2 (t3.small, ap-southeast-2):
 - Database migrations applied
 - API ready at https://api.youto.app
 
-Frontend (Vercel / Netlify):
+Frontend (Vercel):
 - Detects git push on main
 - Runs: npm run build
 - Deploys to CDN at https://youto.app
 
 Result:
-✅ Both frontend + backend live within 5 minutes
-✅ Zero downtime deployment
-✅ Automatic rollback on error
+✅ Both frontend + backend live within minutes
+⚠️ Brief backend restart while the container is recreated
+✅ Automatic rollback on a failed health check (see Yt-Cr-System.md)
 ```
 
 ---

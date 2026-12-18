@@ -45,6 +45,7 @@ Run checks locally before pushing:
 cd backend
 pip install -r requirements-dev.txt
 ruff check app tests
+ruff format --check app tests
 pytest tests/ -v
 ```
 

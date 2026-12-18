@@ -12,7 +12,7 @@ from app.services.google_oauth_service import (
 )
 from app.services.auth_service import (
     create_access_token,
-    create_refresh_token,
+    create_session_refresh_token,
     verify_token,
 )
 from app.schemas.user import (
@@ -123,6 +123,14 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=401, detail="User no longer exists")
 
+    # Issued before the latest password reset: that ended the session.
+    try:
+        allowed = account_service.refresh_token_allowed(payload_data, user)
+    except RedisUnavailableError:
+        raise HTTPException(status_code=503, detail="Service unavailable for token validation")
+    if not allowed:
+        raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
+
     # Atomically consume the old refresh token (rotation): only one caller can win.
     try:
         first_use = consume_refresh_token(jti, ttl_days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
@@ -135,7 +143,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 
     return RefreshTokenResponse(
         access_token=create_access_token({"sub": str(user.id)}),
-        refresh_token=create_refresh_token({"sub": str(user.id)}),
+        refresh_token=create_session_refresh_token(user.id, user.password_hash),
     )
 
 

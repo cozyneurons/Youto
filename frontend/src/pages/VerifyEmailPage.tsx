@@ -5,9 +5,9 @@ import ResendVerification from "../components/auth/ResendVerification";
 import { AlertIcon, CheckIcon } from "../components/auth/icons";
 import { useAuthStore } from "../store/authStore";
 import { VERIFIED_REDIRECT_MS } from "../utils/constants";
-import { getErrorMessage } from "../utils/errors";
+import { getErrorCode, getErrorMessage } from "../utils/errors";
 
-type Status = "verifying" | "verified" | "failed";
+type Status = "verifying" | "verified" | "already-verified" | "failed";
 
 export default function VerifyEmailPage() {
   const [params] = useSearchParams();
@@ -28,6 +28,11 @@ export default function VerifyEmailPage() {
     verifyEmail(token)
       .then(() => setStatus("verified"))
       .catch((err) => {
+        // Links work once; a second click (or a mail scanner) lands here.
+        if (getErrorCode(err) === "already_verified") {
+          setStatus("already-verified");
+          return;
+        }
         setError(getErrorMessage(err, "This link is invalid or has expired."));
         setStatus("failed");
       });
@@ -66,6 +71,27 @@ export default function VerifyEmailPage() {
         </p>
         <Link to="/dashboard" replace className="btn btn-primary mt-6 w-full">
           Go to my dashboard
+        </Link>
+      </AuthCard>
+    );
+  }
+
+  if (status === "already-verified") {
+    return (
+      <AuthCard
+        eyebrow="Email verification"
+        title="Already verified"
+        icon={
+          <AuthIcon tone="green">
+            <CheckIcon />
+          </AuthIcon>
+        }
+      >
+        <p role="status" className="mt-3 text-[0.95rem] text-neo-ink/80">
+          This email is already confirmed. Verification links work once, so log in to continue.
+        </p>
+        <Link to="/login" replace className="btn btn-primary mt-6 w-full">
+          Log in
         </Link>
       </AuthCard>
     );

@@ -12,7 +12,6 @@ interface CourseState {
 
   fetchCourses: () => Promise<void>;
   fetchCourse: (id: number) => Promise<void>;
-  fetchLessons: (courseId: number) => Promise<void>;
   setCurrentCourse: (course: Course) => void;
   clearCurrent: () => void;
   renameCourse: (id: number, newTitle: string) => Promise<void>;
@@ -75,11 +74,6 @@ export const useCourseStore = create<CourseState>((set, get) => ({
   setCurrentCourse: (course) => {
     courseSeq++;
     set({ currentCourse: course, lessons: course.lessons ?? [], isLoading: false, error: null });
-  },
-
-  fetchLessons: async (courseId) => {
-    const lessons = await courseService.getLessons(courseId);
-    set({ lessons });
   },
 
   clearCurrent: () => set({ currentCourse: null, lessons: [] }),

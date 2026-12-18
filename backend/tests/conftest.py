@@ -161,6 +161,19 @@ def memory_rate_limit(request, monkeypatch):
     return hits
 
 
+@pytest.fixture(autouse=True)
+def memory_password_resets(monkeypatch):
+    """Per-test in-memory password-reset markers (stand-in for Redis ``pw_reset:*``)."""
+    from app.services import redis_service
+
+    marked: set[int] = set()
+    monkeypatch.setattr(
+        redis_service, "mark_password_reset", lambda user_id, ttl_days=30: marked.add(user_id)
+    )
+    monkeypatch.setattr(redis_service, "password_reset_marked", lambda user_id: user_id in marked)
+    return marked
+
+
 def token_from_link(link: str) -> str:
     """The ``token`` query parameter of an emailed link."""
     from urllib.parse import parse_qs, urlparse

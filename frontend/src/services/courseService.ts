@@ -12,11 +12,6 @@ export const courseService = {
     return data;
   },
 
-  getLessons: async (courseId: number): Promise<Lesson[]> => {
-    const { data } = await api.get<Lesson[]>(`/api/lessons/course/${courseId}`);
-    return Array.isArray(data) ? data : [];
-  },
-
   getLesson: async (lessonId: number): Promise<Lesson> => {
     const { data } = await api.get<Lesson>(`/api/lessons/${lessonId}`);
     return data;

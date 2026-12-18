@@ -185,20 +185,9 @@ def get_transcript(video_id: str) -> Transcript:
     return transcript_providers.get_transcript(video_id)
 
 
-def get_thumbnail(video_id: str) -> str:
-    """Return the high-quality thumbnail URL for a YouTube video."""
-    return f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
-
-
 def extract_video_id_from_url(url: str | None) -> str:
     """Parse a YouTube video ID from various URL formats."""
     if not url:
         return ""
-    patterns = [
-        r"(?:v=|youtu\.be/|embed/|shorts/|live/)([a-zA-Z0-9_-]{11})",
-    ]
-    for pattern in patterns:
-        m = re.search(pattern, url)
-        if m:
-            return m.group(1)
-    return ""
+    m = re.search(r"(?:v=|youtu\.be/|embed/|shorts/|live/)([a-zA-Z0-9_-]{11})", url)
+    return m.group(1) if m else ""

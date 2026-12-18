@@ -24,9 +24,10 @@ from app.services.auth_service import (
     create_access_token,
     create_email_verify_token,
     create_password_reset_token,
-    create_refresh_token,
+    create_session_refresh_token,
     hash_password,
     password_fingerprint_matches,
+    refresh_token_matches_password,
     verify_account_link_token,
     verify_login_password,
 )
@@ -36,6 +37,7 @@ from app.services.email_service import (
     send_verification_email,
     send_welcome_email,
 )
+from app.services import redis_service
 from app.services.google_oauth_service import GoogleProfile
 
 SIGNUP_MESSAGE = "Check your email to verify your account."
@@ -43,6 +45,10 @@ RESEND_VERIFICATION_MESSAGE = "If that account still needs verifying, we've sent
 FORGOT_PASSWORD_MESSAGE = "If an account exists for that email, we've sent a password reset link."
 
 INVALID_TOKEN_DETAIL = {"code": "invalid_token", "message": "This link is invalid or has expired."}
+ALREADY_VERIFIED_DETAIL = {
+    "code": "already_verified",
+    "message": "This email is already verified. Please log in.",
+}
 EMAIL_NOT_VERIFIED_DETAIL = {
     "code": "email_not_verified",
     "message": "Please verify your email first. We can resend the link.",
@@ -53,7 +59,7 @@ def issue_tokens(user: User) -> TokenResponse:
     """Access + refresh tokens for ``user`` (a login)."""
     return TokenResponse(
         access_token=create_access_token({"sub": str(user.id)}),
-        refresh_token=create_refresh_token({"sub": str(user.id)}),
+        refresh_token=create_session_refresh_token(user.id, user.password_hash),
         user=UserResponse.model_validate(user),
     )
 
@@ -160,13 +166,18 @@ def _user_from_link_token(db: Session, token: str, token_type: str) -> User:
 
 
 def verify_email(db: Session, background_tasks: BackgroundTasks, token: str) -> User:
-    """Mark the token's user verified (idempotent) and return them to be logged in."""
+    """Mark the token's user verified and return them to be logged in.
+
+    The link logs its holder in, so it works once: after the email is verified it is
+    refused, and a leaked or forwarded link can't be replayed as a login for 24 hours.
+    """
     user = _user_from_link_token(db, token, EMAIL_VERIFY_TOKEN_TYPE)
-    if not user.email_verified:
-        user.email_verified = True
-        db.commit()
-        db.refresh(user)
-        background_tasks.add_task(send_welcome_email, user.email, user.name or "")
+    if user.email_verified:
+        raise HTTPException(status_code=400, detail=ALREADY_VERIFIED_DETAIL)
+    user.email_verified = True
+    db.commit()
+    db.refresh(user)
+    background_tasks.add_task(send_welcome_email, user.email, user.name or "")
     return user
 
 
@@ -190,11 +201,31 @@ def forgot_password(db: Session, background_tasks: BackgroundTasks, email: str) 
 def reset_password(db: Session, token: str, password: str) -> User:
     """Set a new password from a reset link; the changed hash invalidates the link."""
     user = _user_from_link_token(db, token, PASSWORD_RESET_TOKEN_TYPE)
+    # Refresh tokens issued before ``pwh`` binding can't be matched to a password, so
+    # record the reset first; if Redis is down the reset fails rather than half-works.
+    try:
+        redis_service.mark_password_reset(user.id, settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    except redis_service.RedisUnavailableError:
+        raise HTTPException(status_code=503, detail="Service temporarily unavailable")
     user.password_hash = hash_password(password)
     user.email_verified = True  # the link was delivered to this inbox
     db.commit()
     db.refresh(user)
     return user
+
+
+def refresh_token_allowed(payload: dict, user: User) -> bool:
+    """False when the refresh token predates the user's latest password reset.
+
+    Raises ``RedisUnavailableError`` for an unbound (pre-``pwh``) token when the reset
+    marker can't be read.
+    """
+    if not refresh_token_matches_password(payload, user.password_hash):
+        return False
+    if payload.get("pwh") is None:
+        # TODO(2027-01-20): drop once every pre-binding refresh token has expired (30 days).
+        return not redis_service.password_reset_marked(user.id)
+    return True
 
 
 def google_sign_in(db: Session, background_tasks: BackgroundTasks, profile: GoogleProfile) -> User:

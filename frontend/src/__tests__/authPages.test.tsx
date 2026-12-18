@@ -239,6 +239,21 @@ describe("VerifyEmailPage", () => {
     await waitFor(() => expect(resend).toHaveBeenCalledWith("ada@example.com"));
   });
 
+  it("sends an already verified account to log in instead of offering a new link", async () => {
+    vi.spyOn(authService, "verifyEmail").mockRejectedValue(
+      apiError(400, {
+        code: "already_verified",
+        message: "This email is already verified. Please log in.",
+      })
+    );
+    renderAt("/verify-email?token=used", <VerifyEmailPage />);
+
+    const card = await screen.findByRole("region", { name: "Already verified" });
+    expect(within(card).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    expect(screen.queryByRole("button", { name: "Send a new link" })).not.toBeInTheDocument();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
   it("does not call the API without a token", () => {
     const verify = vi.spyOn(authService, "verifyEmail");
     renderAt("/verify-email", <VerifyEmailPage />);
