@@ -9,16 +9,18 @@ Browser ── React SPA (Vercel) ──REST /api/*──▶ FastAPI (Docker on 
    │                         └─WS /api/ws/courses/{id}/ws?ticket=…  (in-process ConnectionManager)
    │
 FastAPI ─▶ PostgreSQL 16 (SQLAlchemy 2; schema via Alembic only)
-        ─▶ Redis 7 (curriculum cache, refresh-token revocation by jti)
-        ─▶ BackgroundTasks (in-process): transcript extraction, summaries, emails
+        ─▶ Redis 7 (curriculum/recommendation cache, refresh-token revocation by jti, rate limits)
+        ─▶ BackgroundTasks (in-process): playlist import, video metadata, emails
+           (transcripts are fetched on demand when a quiz/summary needs one)
         ─▶ External: YouTube Data API v3, yt-dlp, SerpApi + Supadata (transcripts),
-                     Gemini (summaries/recommendations), Groq (phase grouping),
+                     Gemini (summaries/quizzes/recommendations), Groq (phase grouping),
                      Google OAuth (tokeninfo + userinfo), Arctic Shift (Reddit), SMTP
-Cron (external caller) ─▶ POST /api/cron/check-overdue | /api/cron/retry-extractions
+Cron (.github/workflows/scheduled-jobs.yml) ─▶ POST /api/cron/check-overdue | /api/cron/retry-extractions
+                                             + daily Postgres backup over SSH
 ```
 
 ### Backend (`backend/app/`)
-- `main.py`: app factory, CORS, router mounting, `/api/health`, cron endpoints.
+- `main.py`: app factory, CORS, router mounting, `/api/health`, `/api/ready`, cron endpoints.
 - `config.py`: the only place settings are read (`pydantic-settings`, `.env`).
 - `routes/`: HTTP layer, one file per prefix (`/api/auth`, `playlists`, `courses`, `lessons`, `progress`, `notes`, `users`, `recommendations`, `notifications`, `ws`).
 - `services/`: business logic and external clients (`youtube_service`, `llm_service`, `redis_service`, `auth_service`, `database`, …).

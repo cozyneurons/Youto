@@ -55,7 +55,7 @@
 
 **Why this split?**
 - Vercel serves the React build as static files — fast, CDN-backed.
-- AWS EC2 runs FastAPI, PostgreSQL 16, and Redis 7 in Docker (`docker-compose.prod.yml`), with async tasks handled by FastAPI `BackgroundTasks` and external cron recovery endpoints (`/api/cron/check-overdue`, `/api/cron/retry-extractions`).
+- AWS EC2 runs FastAPI, PostgreSQL 16, and Redis 7 in Docker (`docker-compose.prod.yml`), with async tasks handled by FastAPI `BackgroundTasks` and cron recovery endpoints (`/api/cron/check-overdue`, `/api/cron/retry-extractions`) called by `.github/workflows/scheduled-jobs.yml`.
 - PostgreSQL and Redis are **never exposed publicly** — internal Docker network (`youto-net`) only.
 
 ---
@@ -67,9 +67,11 @@
 | Service | Purpose | Where to get it |
 |---|---|---|
 | **YouTube Data API v3** | Fetching playlist/video metadata | [Google Cloud Console](https://console.cloud.google.com/) |
-| **Google Gemini API** | AI-generated lesson summaries | [Google AI Studio](https://aistudio.google.com/) |
-| **Groq API** | Fast LLM inference (fallback to Gemini) | [console.groq.com](https://console.groq.com/) |
+| **Google Gemini API** | Lesson summaries, quizzes, Discover recommendations | [Google AI Studio](https://aistudio.google.com/) |
+| **Groq API** | Grouping playlist videos into phases | [console.groq.com](https://console.groq.com/) |
+| **SerpApi**, **Supadata** | Transcripts, fetched on demand (§15) | [serpapi.com](https://serpapi.com/), [supadata.ai](https://supadata.ai/) |
 | **Google OAuth 2.0** | "Sign in with Google" authentication | [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) |
+| **SMTP** (e.g. Gmail) | Verification, password reset and notification emails | your mail provider |
 
 ### 2.2 How to Set Up Each Key
 
@@ -92,7 +94,7 @@
 2. Go to **API Keys → Create API Key**
 3. Copy → `GROQ_API_KEY`
 
-> Used as a fallback when Gemini is unavailable or rate-limited.
+> Used only to group a playlist's videos into phases. Without it, grouping falls back to a simple split.
 
 #### Google OAuth 2.0
 1. Go to [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials)
@@ -145,6 +147,15 @@ FRONTEND_URL=https://youto.app
 YOUTUBE_API_KEY=YOUR_YOUTUBE_API_KEY
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 GROQ_API_KEY=YOUR_GROQ_API_KEY
+SERPAPI_API_KEY=YOUR_SERPAPI_KEY      # transcripts, tried first (§15)
+SUPADATA_API_KEY=YOUR_SUPADATA_KEY    # transcripts, backup
+
+# ── Email (empty SMTP_HOST disables sending) ─────────────────────────────────
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=you@example.com
+SMTP_PASSWORD=APP_PASSWORD
+SMTP_FROM_EMAIL=noreply@youto.app
 ```
 
 > 🔐 NEVER commit `.env` to Git. The `.gitignore` already excludes it.
@@ -471,7 +482,7 @@ tail -f ~/backfill.log
 | Frontend (prod) | `https://youto.app` |
 | Backend API (prod) | `https://api.youto.app` |
 | API Docs (Swagger) | `https://api.youto.app/docs` |
-| Health Check | `https://api.youto.app/api/health` |
+| Health Check | `https://api.youto.app/api/health` (process) · `/api/ready` (database) |
 | Frontend (local) | `http://localhost:5173` |
 | Backend (local) | `http://localhost:8000` |
 | View all logs (server) | `docker compose -f docker-compose.prod.yml logs -f` |

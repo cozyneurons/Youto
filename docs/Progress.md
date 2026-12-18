@@ -214,3 +214,11 @@
 - **Input bounds**: `PUT /api/users/profile` accepts only `http(s)` `avatar_url` values up to 2048 characters (it is rendered as an `<img src>` for course friends). `POST /api/progress/watch-time` caps `time_spent` at the 32-bit column maximum (was a 500 on Postgres).
 - **Tests**: `backend/tests/test_security_regressions.py`.
 - **Ops**: none. Users keep their sessions.
+
+## 34. Docs Refresh Against the Current Code (2026-12-18)
+- **Architecture docs**: `Yt-Cr-Frontend.md` file tree, component hierarchy, UI notes and Zustand stores now match `frontend/src` (agent mascot, guided tour, quiz panel, TipTap editor, Discover/Join/auth pages, `quizService`, `notificationStore`, `agentStore`). `Yt-Cr-Backend.md` lists every current route (share/join/friends, quiz, summary generation, notifications, recommendations, WebSocket ticket, `/api/ready`), service, task and model column, describes the background playlist import (202 + polling, transcripts on demand from SerpApi then Supadata), and real Redis use and logout (refresh-token `jti` revocation). `Yt-Cr-System.md` has the current repo tree, the real deploy pipeline (Trivy before push, migrate before swap, `/api/ready` check with auto-rollback, manual `image_tag` rollback) and scheduled cron callers. `Yt-Cr-v2.md` is marked as the historical plan, with its deploy claims corrected.
+- **README**: Vercel only (Netlify dropped), Gemini also writes quizzes and recommendations, the diagram shows on-demand transcripts instead of task-fetched captions, all Makefile targets, links to BACKUPS.md and PLAN.md.
+- **Production guide**: services table lists SerpApi, Supadata and SMTP; Groq is phase grouping (not a Gemini fallback); the env example includes transcript and SMTP keys; `/api/ready` in the quick reference.
+- **CLAUDE.md / CONTRIBUTING.md**: cron comes from `scheduled-jobs.yml`; BackgroundTasks do playlist import, metadata and emails (not transcripts); `ruff format --check` added to the local checks.
+- **SUGGESTIONS / SDLC_SETUP**: the cookies suggestion is marked replaced; LICENSE, scheduling and coverage items brought up to date; Netlify and the old `test.yml` triggers removed; a broken table row in `GRAPHIFY.md` fixed.
+- **Ops**: none. Docs only.

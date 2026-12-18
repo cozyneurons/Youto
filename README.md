@@ -15,7 +15,7 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 - **AI Mascot**: A little purple sphere in the corner whose eyes follow your cursor. Drag it anywhere; click it for the page's AI actions. It flies to whichever AI feature is working (summary, quiz, Discover) and leads the guided tour.
 - **Transcripts on Demand**: Transcripts (with timestamps) come from SerpApi, with Supadata as the backup, both on free tiers. They are fetched only when a quiz or summary needs one and then saved. Video metadata comes from yt-dlp and the YouTube Data API v3.
 - **Curvy Path UI**: Visualize your course progress along a beautifully animated, winding SVG path. The dotted line dynamically turns green up to your currently active video!
-- **Course Discovery**: Find new courses with sentiment analysis backed by historical Reddit data (Arctic Shift / PullPush).
+- **Course Discovery**: Find new courses: YouTube playlist search plus sentiment from historical Reddit data (Arctic Shift / PullPush), with Gemini picking the best playlist and saying why.
 
 ## Stack
 
@@ -26,11 +26,11 @@ Convert any YouTube playlist into a structured course with a curvy path UI, vide
 | Backend | FastAPI (Python 3.11) + `BackgroundTasks` + Cron Recovery |
 | Database | PostgreSQL 16 (SQLAlchemy + Alembic) |
 | Cache | Redis 7 |
-| AI | Google Gemini (lesson summaries) + Groq (playlist phase grouping) |
+| AI | Google Gemini (summaries, quizzes, recommendations) + Groq (playlist phase grouping) |
 | Video | yt-dlp, YouTube Data API v3, SerpApi & Supadata (transcripts) |
 | Sentiment | Arctic Shift (PullPush) for historical Reddit data |
 | Auth | JWT + bcrypt + Google OAuth (`@react-oauth/google`) |
-| Deploy | AWS EC2 (`ap-southeast-2`) + Docker + GitHub Actions (GHCR + Trivy) + Vercel / Netlify |
+| Deploy | AWS EC2 (`ap-southeast-2`) + Docker + GitHub Actions (GHCR + Trivy) + Vercel |
 
 ## System Architecture
 
@@ -51,25 +51,27 @@ flowchart TD
 
     subgraph DataPlane ["Data & Caching"]
         Postgres[("PostgreSQL 16<br/>Courses, Lessons, Notes, Progress")]
-        Redis[("Redis 7<br/>Response Cache")]
+        Redis[("Redis 7<br/>Cache, Rate Limits, Token Revocation")]
 
         FastAPI -->|"SQLAlchemy ORM"| Postgres
         FastAPI -->|"Cache"| Redis
-        Tasks -->|"Write Status, Transcripts & Summaries"| Postgres
+        Tasks -->|"Write Import Status & Metadata"| Postgres
     end
 
     subgraph External ["External Integrations"]
         GoogleAuth["Google Identity (OAuth 2.0)"]
-        YT["YouTube Data API v3, yt-dlp & Captions"]
-        Gemini["Google Gemini API (Summaries)"]
+        YT["YouTube Data API v3 & yt-dlp"]
+        Transcripts["SerpApi, then Supadata (Transcripts)"]
+        Gemini["Google Gemini API (Summaries, Quizzes)"]
         Groq["Groq API (Course Phasing)"]
         Reddit["Arctic Shift / PullPush API"]
 
         FastAPI -->|"Verify Auth"| GoogleAuth
         FastAPI -->|"Community Sentiment"| Reddit
         FastAPI -->|"Phase Grouping"| Groq
-        Tasks -->|"Fetch Transcripts / Metadata"| YT
-        FastAPI -->|"AI Summarization"| Gemini
+        Tasks -->|"Fetch Playlist / Metadata"| YT
+        FastAPI -->|"On-Demand Transcripts"| Transcripts
+        FastAPI -->|"AI Summaries & Quizzes"| Gemini
     end
 ```
 
@@ -118,9 +120,12 @@ This starts:
 ```bash
 make up            # Start Docker Compose stack
 make down          # Stop Docker Compose stack
+make logs          # Follow Docker Compose logs
 make lint          # Run backend (ruff) + frontend (oxlint, tsc)
+make format        # Auto-format backend (ruff) + frontend (prettier)
 make format-check  # Verify code formatting
 make test          # Run backend (pytest) + frontend (vitest)
+make build         # Build the frontend production bundle
 make migrate       # Apply Alembic database migrations
 make hooks         # Install local pre-commit hooks
 ```
@@ -190,9 +195,9 @@ Frontend (`frontend/.env`, or Vercel env vars): `VITE_API_URL` (backend base URL
 
 - **Architecture**: [Frontend](./docs/architecture/Yt-Cr-Frontend.md), [Backend](./docs/architecture/Yt-Cr-Backend.md), [System](./docs/architecture/Yt-Cr-System.md), and [v2 Plan](./docs/architecture/Yt-Cr-v2.md)
 - **Code map**: [Open the interactive code graph](https://youto.app/code-graph.html) (every file and function, and how they connect; built with [Graphify](./docs/architecture/GRAPHIFY.md))
-- **Deployment**: [Production Guide](./docs/deployment/PRODUCTION_GUIDE.md)
+- **Deployment**: [Production Guide](./docs/deployment/PRODUCTION_GUIDE.md), [Backups](./docs/deployment/BACKUPS.md)
 - **SDLC Roadmap & Checklist**: [SDLC Setup](./docs/SDLC_SETUP.md)
-- **Engineering Suggestions**: [Suggestions](./docs/SUGGESTIONS.md)
+- **Engineering Suggestions**: [Suggestions](./docs/SUGGESTIONS.md) · open audit follow-ups in [PLAN.md](./PLAN.md)
 - **Product**: [Guest demo rules](./docs/product/GUEST_DEMO.md), [Guided tour](./docs/product/GUIDED_TOUR.md), [AI agent plan](./docs/product/AI_AGENT.md), [AI mascot](./docs/product/AI_MASCOT.md)
 - **Contributing & Security**: [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md)
 - **Changelog / Progress**: [Progress](./docs/Progress.md)

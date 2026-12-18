@@ -12,8 +12,8 @@ This document tracks all step-by-step changes required to standardize **Youto** 
   - `docs/Progress.md`
 - [x] **Remove leftover local/untracked junk** (`backend/celerybeat-schedule`, `backend/test.db`, `.qodo/`, `.pytest_cache/`, `.DS_Store`)
 - [x] **Standardize environment templates**
-  - Updated `backend/.env.example` and `frontend/.env.example` to include current variables (`YOUTUBE_COOKIES_PATH`, `GROQ_API_KEY`, `GOOGLE_CLIENT_ID`, `ALLOWED_ORIGINS`) and remove dead Celery vars.
-  - Added root `.env.example` for `docker-compose.yml` and `docker-compose.prod.yml`.
+  - Updated `backend/.env.example` and `frontend/.env.example` to include current variables (`GROQ_API_KEY`, `GOOGLE_CLIENT_ID`, `ALLOWED_ORIGINS`; `YOUTUBE_COOKIES_PATH` at the time, removed in Dec 2026) and remove dead Celery vars.
+  - Added root `.env.example` for `docker-compose.prod.yml` (dev compose needs only `backend/.env`).
 - [ ] **Prune stale git branches**
   - Merged into `main` (safe to delete): `backup`, `feature/course-sharing` (and `origin/backup`, `origin/feature/course-sharing`).
   - **Not yet merged into `main` (review before deleting)**: `chore/remove-click-effect`, `origin/feature/doco`, `origin/copilot/fix-backend-tests-job`.
@@ -25,12 +25,12 @@ This document tracks all step-by-step changes required to standardize **Youto** 
 - [x] **Add governance & contribution files**
   - `CONTRIBUTING.md`, `SECURITY.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`
 - [x] **Update [`README.md`](../README.md), [`docs/Progress.md`](./Progress.md), [`docs/architecture/`](./architecture/), and [`docs/deployment/PRODUCTION_GUIDE.md`](./deployment/PRODUCTION_GUIDE.md)**
-  - Align stack and architecture descriptions with the live setup: React 19 + Vite, FastAPI `BackgroundTasks` + cron recovery (replacing Celery), PostgreSQL 16, Redis 7, AWS EC2 (`ap-southeast-2`) + Vercel/Netlify.
+  - Align stack and architecture descriptions with the live setup: React 19 + Vite, FastAPI `BackgroundTasks` + cron recovery (replacing Celery), PostgreSQL 16, Redis 7, AWS EC2 (`ap-southeast-2`) + Vercel.
 - [x] **Clean up [`docker-compose.yml`](../docker-compose.yml) (local dev)**
   - Removed obsolete `celery-worker` and `celery-beat` services and `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` env vars.
 - [x] **Clean up dead Celery references in `backend/app/tasks/`**
-  - Refactored `backend/app/tasks/generate_summaries.py` to remove the broken `celery_app` import/decorator and match the plain-Python background task pattern.
-- [ ] **Add `LICENSE`** (e.g., MIT) at the repository root if keeping the repository public.
+  - Refactored `backend/app/tasks/generate_summaries.py` to remove the broken `celery_app` import/decorator and match the plain-Python background task pattern. (The file was later deleted as dead code, Dec 2026.)
+- [x] **Add `LICENSE`** at the repository root (all rights reserved, Dec 2026).
 
 ---
 
@@ -54,7 +54,7 @@ This document tracks all step-by-step changes required to standardize **Youto** 
   - Added `backend/tests/test_playlists_and_cron.py` covering `/api/health`, `/api/playlists/extract`, `/api/cron/*`, and `generate_summary_task`.
   - Configured both CI workflows (`test.yml`, `build-and-deploy.yml`) to run `alembic heads` and `pytest --cov=app --cov-report=term-missing` against PostgreSQL.
 - [ ] **Expand Coverage Threshold & WebSocket Tests (Optional Follow-up)**
-  - Add WebSocket room connection tests and enforce `--cov-fail-under=70` in CI once coverage reaches baseline.
+  - Coverage floor done: CI enforces `--cov-fail-under=65`. Still open: WebSocket room connection tests and raising the floor.
 - [x] **Add Frontend Unit/Component Tests (`frontend/`)**
   - Installed `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, and `jsdom`, configured `frontend/vitest.config.ts`, and added `"test"` / `"test:watch"` scripts.
   - Added `frontend/src/__tests__/` specs for `validators`, `formatters`, `timestampParser`, and `useAuthStore`, and wired `npm test` into CI.
@@ -66,8 +66,8 @@ This document tracks all step-by-step changes required to standardize **Youto** 
 ## Phase 5: CI/CD Consolidation & GitHub Governance
 
 - [x] **Deduplicate GitHub Actions workflows (`.github/workflows/`)**
-  - Converted `.github/workflows/test.yml` into a reusable workflow (`workflow_call` + `pull_request` + `push` on non-`main` branches) so `build-and-deploy.yml` calls `uses: ./.github/workflows/test.yml` instead of duplicating test steps.
-  - Added `ruff check app tests`, `ruff format --check tests`, `npm run lint`, `npm run format:check`, `npm run build`, and advisory `pip-audit` / `npm audit` steps to CI.
+  - Converted `.github/workflows/test.yml` into a reusable workflow (`workflow_call` + `pull_request`) so `build-and-deploy.yml` calls `uses: ./.github/workflows/test.yml` instead of duplicating test steps.
+  - Added `ruff check app tests`, `ruff format --check app tests`, `npm run lint`, `npm run format:check`, `npm run build`, and advisory `pip-audit` / `npm audit` steps to CI.
   - Pinned `aquasecurity/trivy-action@v0.36.0` (replacing `@master`) in `.github/workflows/build-and-deploy.yml`.
 - [x] **Add Dependabot (`.github/dependabot.yml`)**
   - Enabled weekly automated PRs for `pip` (`/backend`), `npm` (`/frontend`), `docker` (`/backend`, `/frontend`), and `github-actions` (`/`).
@@ -92,4 +92,5 @@ This document tracks all step-by-step changes required to standardize **Youto** 
   - Added optional `LOG_FORMAT=json` and `LOG_LEVEL` support in `backend/app/utils/logger.py`.
   - Added `scripts/backup_postgres.sh` for compressed, retention-pruned `pg_dump` backups on EC2.
 - [ ] **Production Scheduling & Monitoring** *(Server / External Service Setup)*
-  - Schedule `scripts/backup_postgres.sh` in EC2 `crontab`, enable uptime alerting on `/api/health`, and schedule `/api/cron/check-overdue` & `/api/cron/retry-extractions` (see [`docs/SUGGESTIONS.md`](./SUGGESTIONS.md)).
+  - Done (Dec 2026): `.github/workflows/scheduled-jobs.yml` runs `scripts/backup_postgres.sh` daily and calls `/api/cron/check-overdue` & `/api/cron/retry-extractions` (see [`docs/deployment/BACKUPS.md`](./deployment/BACKUPS.md)).
+  - Still open: uptime alerting on `/api/health` / `/api/ready`.

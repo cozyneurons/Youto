@@ -22,9 +22,8 @@ This document captures prioritized improvements identified during the SDLC audit
    - Ensure `AWS_HOST`, `AWS_USER`, and `AWS_SSH_KEY` are configured in **GitHub → Settings → Secrets → Actions** so the `deploy` job in [`.github/workflows/build-and-deploy.yml`](../.github/workflows/build-and-deploy.yml) executes instead of skipping.
    - Since Dec 2026 the deploy job copies `docker-compose.prod.yml` to `/home/ubuntu/youto/` on every deploy and runs only that file, so the server's old hand-edited `docker-compose.yml` (with the `./app:/app/app` bind mount) is no longer used. Once a deploy has gone green, delete the leftover `docker-compose.yml`, `app/`, `config.py` and `main.py` in `/home/ubuntu/youto/`.
 
-6. **Optional: Enable YouTube cookie-based caption extraction**
-   - AWS datacenter IPs are blocked from unauthenticated YouTube caption scraping; the app currently falls back to YouTube Data API v3 descriptions and lesson titles for AI summaries.
-   - If full transcripts are desired, export a burner-account Netscape `cookies.txt`, mount it into `youto-backend`, and set `YOUTUBE_COOKIES_PATH`.
+6. **~~YouTube cookie-based caption extraction~~ (Replaced Dec 2026)**
+   - The cookies approach was removed. Transcripts now come from SerpApi, then Supadata, fetched on demand for quizzes and summaries (see [PRODUCTION_GUIDE §15](./deployment/PRODUCTION_GUIDE.md#15-transcripts-serpapi--supadata)).
 
 ---
 

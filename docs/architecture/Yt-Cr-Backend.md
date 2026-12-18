@@ -5,30 +5,37 @@
 ```text
 backend/
 ├── app/
-│   ├── main.py                      # FastAPI app initialization
-│   ├── config.py                    # Configuration & environment
+│   ├── main.py                      # App factory, CORS, routers, /api/health, /api/ready, /api/cron/*
+│   ├── config.py                    # Settings (pydantic-settings, .env); the only place settings are read
 │   │
 │   ├── models/                      # SQLAlchemy ORM models
 │   │   ├── base.py                  # Base model class
 │   │   ├── user.py                  # User model
-│   │   │   ├── id, email, password_hash
+│   │   │   ├── id, email, password_hash, email_verified
 │   │   │   ├── name, avatar_url
+│   │   │   ├── is_guest, guest_{imports,summaries,recommendations,quizzes}_used
 │   │   │   ├── created_at, updated_at
-│   │   │   └── relationships: courses, progress
+│   │   │   └── relationships: courses, progress, stats
 │   │   │
 │   │   ├── course.py                # Course model
 │   │   │   ├── id, title, description
 │   │   │   ├── created_by (user_id)
-│   │   │   ├── youtube_url, thumbnail
-│   │   │   ├── total_duration
-│   │   │   └── relationships: lessons, progress
+│   │   │   ├── youtube_url, thumbnail_url
+│   │   │   ├── total_duration, deadline, import_status
+│   │   │   └── relationships: creator, lessons
+│   │   │
+│   │   ├── course_share.py          # Shared course invites (token, course_id, owner_id, friend_id)
 │   │   │
 │   │   ├── lesson.py                # Lesson model
 │   │   │   ├── id, title, description
 │   │   │   ├── course_id, order_index  # order_index = playlist video position
-│   │   │   ├── video_url, duration
-│   │   │   ├── transcript, summary
-│   │   │   └── relationships: progress
+│   │   │   ├── video_url, duration, phase
+│   │   │   ├── transcript, transcript_language, transcript_is_generated
+│   │   │   ├── summary, quiz, quiz_generated_at
+│   │   │   ├── extraction_status, extraction_attempts, extraction_error, processing_started_at
+│   │   │   └── relationships: course, progress, transcript_segments
+│   │   │
+│   │   ├── transcript_segment.py    # Timed transcript lines (position, start_ms, duration_ms, text)
 │   │   │
 │   │   ├── progress.py              # User progress tracking
 │   │   │   ├── id, user_id, lesson_id
@@ -37,25 +44,17 @@ backend/
 │   │   │   ├── watched_percentage
 │   │   │   └── notes (TEXT)         # User's notes for this lesson
 │   │   │
+│   │   ├── notification.py          # In-app notifications (user_id, course_id, message, type, is_read)
+│   │   │
 │   │   └── user_stats.py            # Basic stats
 │   │       ├── id, user_id
 │   │       ├── total_courses_completed
 │   │       └── achievements (JSON)
 │   │
 │   ├── schemas/                     # Pydantic request/response models
-│   │   ├── base.py
-│   │   ├── user.py
-│   │   │   ├── UserCreate
-│   │   │   ├── UserLogin
-│   │   │   └── UserResponse
-│   │   ├── course.py
-│   │   │   ├── CourseCreate
-│   │   │   ├── CourseResponse
-│   │   │   └── CourseDetailResponse
-│   │   ├── lesson.py
-│   │   ├── progress.py
-│   │   └── playlist.py
-│   │       └── PlaylistExtractRequest
+│   │   ├── base.py, user.py, course.py, course_share.py, lesson.py
+│   │   ├── progress.py, notification.py, recommendation.py, quiz.py
+│   │   └── playlist.py              # PlaylistExtractRequest
 │   │
 │   ├── routes/                      # API endpoints
 │   │   ├── __init__.py
@@ -73,21 +72,27 @@ backend/
 │   │   │   └── GET /me
 │   │   │
 │   │   ├── playlists.py             # /api/playlists/*
-│   │   │   ├── POST /extract        # Extract playlist → create course + lessons
+│   │   │   ├── POST /extract        # Create a pending course, import in the background
 │   │   │   ├── GET /{id}
 │   │   │   └── GET /user/my-uploads
 │   │   │
 │   │   ├── courses.py               # /api/courses/*
-│   │   │   ├── GET / (list all)
+│   │   │   ├── GET / (list own + shared)
 │   │   │   ├── GET /{id} (details)
 │   │   │   ├── POST / (create)
 │   │   │   ├── PUT /{id}
-│   │   │   └── DELETE /{id}
+│   │   │   ├── DELETE /{id}
+│   │   │   ├── POST /{id}/share     # Creator only: mint an invite link
+│   │   │   ├── POST /join/{token}   # Join a shared course
+│   │   │   └── GET /{id}/friends    # Friends' progress on a shared course
 │   │   │
 │   │   ├── lessons.py               # /api/lessons/*
 │   │   │   ├── GET /course/{course_id}   # Returns lessons in order_index order
 │   │   │   ├── GET /{id}
-│   │   │   └── GET /{id}/summary
+│   │   │   ├── GET /{id}/summary
+│   │   │   ├── POST /{id}/generate-summary
+│   │   │   ├── GET /{id}/quiz            # Saved quiz, if any
+│   │   │   └── POST /{id}/quiz           # Generate the 10-question quiz
 │   │   │
 │   │   ├── progress.py              # /api/progress/*
 │   │   │   ├── GET /user/{user_id}/course/{course_id}
@@ -99,88 +104,79 @@ backend/
 │   │   │   ├── GET /{lesson_id}     # Get notes for a lesson
 │   │   │   └── PUT /{lesson_id}     # Save/update notes for a lesson
 │   │   │
-│   │   └── users.py                 # /api/users/*
-│   │       ├── GET /profile
-│   │       ├── PUT /profile
-│   │       └── GET /stats
+│   │   ├── users.py                 # /api/users/*
+│   │   │   ├── GET /profile
+│   │   │   ├── PUT /profile
+│   │   │   ├── GET /stats
+│   │   │   └── GET /activity
+│   │   │
+│   │   ├── recommendations.py       # GET /api/recommendations/ (Discover)
+│   │   ├── notifications.py         # GET /api/notifications/ · PUT /{id}/read
+│   │   └── ws.py                    # POST /api/ws/ticket · WS /api/ws/courses/{id}/ws?ticket=…
 │   │
 │   ├── services/                    # Business logic layer
-│   │   ├── __init__.py
-│   │   ├── youtube_service.py       # YouTube extraction
+│   │   ├── youtube_service.py       # yt-dlp + YouTube Data API v3
 │   │   │   ├── extract_playlist_info(url)    # Returns videos in playlist order
 │   │   │   ├── extract_video_metadata(url)
-│   │   │   ├── get_captions(video_id)
+│   │   │   ├── get_transcript(video_id)
 │   │   │   └── get_thumbnail(video_id)
-│   │   │
-│   │   ├── llm_service.py           # Gemini API integration
-│   │   │   ├── generate_summary(transcript)  # Per-video summary only
-│   │   │   └── _call_gemini(prompt)          # Internal Gemini API wrapper
-│   │   │
-│   │   ├── database.py              # Database operations
-│   │   │   ├── get_user_by_email()
-│   │   │   ├── create_course()
-│   │   │   ├── create_lesson()
-│   │   │   ├── update_progress()
-│   │   │   ├── get_user_stats()
-│   │   │   ├── get_notes(user_id, lesson_id)
-│   │   │   └── save_notes(user_id, lesson_id, notes)
-│   │   │
-│   │   ├── redis_service.py         # Redis caching
-│   │   │   ├── cache_curriculum(key, data)
-│   │   │   ├── get_cached_curriculum(key)
-│   │   │   ├── cache_progress(user_id, data)
-│   │   │   └── invalidate_cache(key)
-│   │   │
-│   │   ├── auth_service.py          # Authentication
-│   │   │   ├── hash_password()
-│   │   │   ├── verify_password()
-│   │   │   ├── create_access_token()
-│   │   │   └── verify_token()
-│   │   │
-│   │   ├── email_service.py         # Email notifications
-│   │   │   ├── send_welcome_email()
-│   │   │   └── send_course_completed()
-│   │   │
+│   │   ├── transcript_providers.py  # fetch_from_serpapi (first), fetch_from_supadata (backup)
+│   │   ├── transcript_service.py    # ensure_transcript(): fetch on demand, save text + segments
+│   │   ├── llm_service.py           # Gemini (model fallback chain) + Groq
+│   │   │   ├── generate_summary(...)         # Per-video summary
+│   │   │   ├── call_gemini(prompt)
+│   │   │   └── generate_course_phases(...)   # Groq phase grouping
+│   │   ├── summary_service.py       # Lesson summaries (transcript or metadata fallback, guest quota)
+│   │   ├── quiz_service.py          # get_or_generate_quiz(): 10 MCQs, saved per lesson
+│   │   ├── playlist_import_service.py  # import_playlist_into_course()
+│   │   ├── recommendation_service.py   # Discover: YouTube search + Reddit sentiment + Gemini
+│   │   ├── youtube_search_service.py   # YouTube Data API playlist search
+│   │   ├── reddit_service.py        # Arctic Shift / PullPush historical Reddit data
+│   │   ├── account_service.py       # Signup, login, verify email, reset password, Google sign-in
+│   │   ├── auth_service.py          # Password hashing, JWT (access / refresh / ws_ticket), link tokens
+│   │   ├── google_oauth_service.py  # tokeninfo (audience check) + userinfo
+│   │   ├── guest_service.py         # Guest accounts, daily cap, quotas
+│   │   ├── course_access.py         # Owner-or-shared checks (get_accessible_course / _lesson)
+│   │   ├── rate_limit.py            # Fixed-window Redis rate limits
+│   │   ├── redis_service.py         # Cache, refresh-token revocation (jti), counters
+│   │   ├── email_service.py         # SMTP: verification, reset, welcome, course completed, overdue
+│   │   ├── health_service.py        # is_ready() for /api/ready
+│   │   ├── database.py              # Engine, SessionLocal, get_db()
 │   │   └── s3_service.py            # (Optional) AWS S3
-│   │       ├── upload_file()
-│   │       ├── get_file_url()
-│   │       └── delete_file()
 │   │
 │   ├── middleware/
-│   │   ├── auth_middleware.py       # JWT verification
-│   │   ├── cors_middleware.py       # CORS headers
+│   │   ├── auth_middleware.py       # JWT verification (get_current_user, type == "access")
+│   │   ├── cron_auth.py             # X-Cron-Secret check for /api/cron/*
 │   │   └── error_handler.py         # Global error handling
 │   │
 │   ├── tasks/                       # BackgroundTasks & cron recovery tasks
-│   │   ├── check_overdue.py         # Check overdue course deadlines
-│   │   ├── extract_video.py         # Extract video captions & metadata (async)
-│   │   ├── generate_summaries.py    # Generate per-video summaries via Gemini (legacy helper)
+│   │   ├── import_playlist.py       # Background playlist import
+│   │   ├── extract_video.py         # Fill in a lesson's metadata (description)
 │   │   ├── retry_extractions.py     # Recover stalled/failed extractions via cron endpoint
-│   │   └── send_notifications.py    # Send notification emails (async)
+│   │   ├── cleanup_imports.py       # Stuck "processing" imports
+│   │   ├── cleanup_guests.py        # Delete expired guests (GUEST_TTL_HOURS)
+│   │   ├── check_overdue.py         # Check overdue course deadlines
+│   │   └── backfill_transcripts.py  # Manual CLI: prefetch transcripts (spends API quota)
 │   │
 │   ├── utils/
 │   │   ├── validators.py            # Form/data validators
 │   │   ├── constants.py             # App constants
-│   │   ├── logger.py                # Logging setup
+│   │   ├── logger.py                # Logging setup (LOG_FORMAT, LOG_LEVEL)
 │   │   └── helpers.py               # Helper functions
 │   │
 │   └── __init__.py
 │
-├── tests/                           # Unit & integration tests
-│   ├── test_auth.py
-│   ├── test_courses.py
-│   ├── test_progress.py
-│   └── test_youtube_service.py
+├── tests/                           # pytest (conftest.py provides DB + client fixtures)
 │
-├── requirements.txt                 # Python dependencies
+├── requirements.txt                 # Runtime dependencies
+├── requirements-dev.txt             # pytest, ruff, mypy, pip-audit …
+├── pyproject.toml                   # Ruff, pytest, mypy config
 ├── Dockerfile
-├── docker-compose.yml              # Local dev database setup
 ├── .dockerignore
 ├── .env.example
 ├── alembic.ini                     # Database migration config
-├── alembic/
-│   └── versions/                   # Migration files
-└── README.md
+└── alembic/
+    └── versions/                   # Migration files (root: 0000_baseline)
 ```
 
 ### Backend Request Flow
@@ -193,11 +189,13 @@ FastAPI Router
     ↓
 Route Handler (routes/*)
     ↓
+Dependencies: get_current_user (JWT, type "access"), course access check, rate limit
+    ↓
 Service Layer (services/*)
-    ├─ Check Redis cache
     ├─ Query PostgreSQL
-    ├─ Call Gemini API (if needed — summaries only)
-    └─ Update Redis cache
+    ├─ Redis (recommendation / playlist cache, rate limits, refresh-token revocation)
+    ├─ External APIs (Gemini, Groq, SerpApi/Supadata, YouTube) — slow work in BackgroundTasks
+    └─ Save results (summary, quiz, transcript) to PostgreSQL
     ↓
 Response (Pydantic model)
     ↓
@@ -208,6 +206,8 @@ Client
 
 ## 🗄️ DATABASE SCHEMA
 
+Simplified overview. The real schema comes only from Alembic (`backend/alembic/versions/`, root `0000_baseline`); see the models for exact types and indexes.
+
 ```sql
 -- Users table
 CREATE TABLE users (
@@ -216,6 +216,10 @@ CREATE TABLE users (
     password_hash VARCHAR NOT NULL,
     name VARCHAR,
     avatar_url VARCHAR,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    is_guest BOOLEAN,             -- guest demo account
+    guest_imports_used INTEGER,   -- also guest_summaries_used, guest_recommendations_used,
+                                  -- guest_quizzes_used
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
@@ -229,6 +233,8 @@ CREATE TABLE courses (
     youtube_url VARCHAR,
     thumbnail_url VARCHAR,
     total_duration INTEGER,  -- in seconds
+    deadline TIMESTAMP,
+    import_status VARCHAR,   -- processing | ready
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
@@ -243,9 +249,28 @@ CREATE TABLE lessons (
     order_index INTEGER NOT NULL,  -- playlist order, immutable
     video_url VARCHAR,
     duration INTEGER,  -- in seconds
-    transcript TEXT,
+    phase VARCHAR,     -- Groq phase grouping
+    transcript TEXT,   -- fetched on demand (SerpApi, then Supadata)
+    transcript_language VARCHAR,
+    transcript_is_generated BOOLEAN,
     summary TEXT,      -- Gemini-generated summary of transcript
+    quiz JSON,         -- saved 10-question MCQ quiz
+    quiz_generated_at TIMESTAMP,
+    extraction_status VARCHAR,
+    extraction_attempts INTEGER,
+    extraction_error TEXT,
+    processing_started_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Timed transcript lines
+CREATE TABLE transcript_segments (
+    id SERIAL PRIMARY KEY,
+    lesson_id INTEGER REFERENCES lessons(id),
+    position INTEGER,
+    start_ms INTEGER,
+    duration_ms INTEGER,
+    text TEXT
 );
 
 -- User progress table
@@ -261,6 +286,27 @@ CREATE TABLE progress (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
     UNIQUE(user_id, lesson_id)
+);
+
+-- Shared course invites
+CREATE TABLE course_shares (
+    id SERIAL PRIMARY KEY,
+    token VARCHAR,
+    course_id INTEGER REFERENCES courses(id),
+    owner_id INTEGER REFERENCES users(id),
+    friend_id INTEGER REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- In-app notifications
+CREATE TABLE notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id),
+    course_id INTEGER REFERENCES courses(id),
+    message TEXT,
+    type VARCHAR,
+    is_read BOOLEAN,
+    created_at TIMESTAMP DEFAULT NOW()
 );
 
 -- User stats
@@ -297,43 +343,26 @@ POST /api/playlists/extract
 
 Backend Route: playlists.py
     ↓
-Services:
-1. youtube_service.extract_playlist_info(url)
-   → Get video list in playlist order
-   → For each video: title, duration, thumbnail, video_url
+1. Cache shortcut: same URL + user in Redis → return the existing course
+2. Rate limit (10/hour) + guest quota, then create a Course with
+   import_status="processing" and return it at once (202)
 
-2. For each video (async via FastAPI BackgroundTasks):
-   extract_video_task(video_id, lesson_id)
-   → Fetch video metadata (description); transcripts are fetched on demand via SerpApi/Supadata
-   → Fallback to YouTube metadata / title if captions are unavailable
-   → On-demand summary via llm_service.generate_summary() (Gemini fallback chain)
+Background (FastAPI BackgroundTasks → tasks/import_playlist.py →
+playlist_import_service.import_playlist_into_course):
+3. youtube_service.extract_playlist_info(url)
+   → Video list in playlist order (guests: first GUEST_MAX_PLAYLIST_VIDEOS)
+4. llm_service.generate_course_phases() (Groq) → lesson.phase
+5. Create lessons with order_index matching playlist position
+6. import_status="ready"; redis_service.cache_curriculum() (24 h)
+7. extract_videos_paced(): fill in each video's metadata (description),
+   VIDEO_METADATA_DELAY_SECONDS apart
+   → Transcripts are NOT fetched here; they are fetched on demand (SerpApi,
+     then Supadata) when a summary or quiz needs one
 
-3. database.create_course() + create_lessons()
-   → Lessons stored with order_index matching playlist position
-   → Store in PostgreSQL
-
-4. redis_service.cache_curriculum()
-   → Cache for 24 hours
-
-Response:
-{
-  "course_id": 123,
-  "title": "Python Fundamentals",
-  "lessons": [
-    {
-      "id": 1,
-      "title": "Variables & Types",
-      "order_index": 0,
-      "duration": 1200,
-      "thumbnail_url": "...",
-      "summary": "This video covers..."
-    },
-    ...
-  ]
-}
+Response (202): CourseDetailResponse with import_status="processing"
 
 Frontend:
-Receives course_id → Redirect to /course/123
+Polls GET /api/courses/{id} until import_status is "ready" (404 = import failed)
 ```
 
 ---
@@ -378,13 +407,17 @@ uncached recommendation, then 403 {"code": "guest_limit", "feature": ...}. Faile
 are deleted with all their data after GUEST_TTL_HOURS by /api/cron/retry-extractions.
 
 Protected Routes:
-- Middleware checks JWT validity
-- If expired: Use refresh token to get new JWT
-- If invalid: Redirect to login
+- get_current_user checks the JWT and requires type "access"
+- If expired: services/api.ts calls /api/auth/refresh and retries once
+- If refresh fails: Redirect to login
 
 Logout:
-- Frontend: Clear localStorage + Zustand
-- Backend: (Optional) Blacklist token in Redis
+- Frontend: sends its refresh token to POST /api/auth/logout, clears localStorage + Zustand
+- Backend: revokes the refresh token's jti in Redis (refresh also consumes jtis atomically)
+
+WebSockets:
+- POST /api/ws/ticket → short-lived ws_ticket token
+- WS /api/ws/courses/{id}/ws?ticket=… (in-process ConnectionManager, single worker)
 ```
 
 ---
@@ -395,14 +428,15 @@ Logout:
 PostgreSQL (Primary Database):
 ├─ User accounts (emails, hashed passwords)
 ├─ Courses (metadata)
-├─ Lessons (video info, transcripts, summaries — in playlist order)
+├─ Lessons (video info, transcripts + segments, summaries, quizzes — in playlist order)
 ├─ Progress tracking (including per-lesson notes)
+├─ Course shares, notifications
 └─ User stats
 
 Redis (Cache Layer):
-├─ User sessions
-├─ Cached Gemini responses (summaries)
-├─ Recent lesson data
+├─ Revoked / consumed refresh-token jtis
+├─ Cached Discover recommendations and playlist curricula (24 h)
+├─ Guest daily-cap counter
 └─ Rate limiting buckets
 
 Local Storage (Frontend):
@@ -414,5 +448,5 @@ AWS EC2 EBS Storage (20GB gp3, ap-southeast-2):
 ├─ PostgreSQL data files
 ├─ Redis snapshot (RDB)
 ├─ Application logs
-└─ Video metadata/thumbnails
+└─ Daily pg_dump backups (scripts/backup_postgres.sh, see docs/deployment/BACKUPS.md)
 ```
