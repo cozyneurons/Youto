@@ -67,3 +67,24 @@ Deferred on purpose (needs a decision, a server change, or a later release):
 - [ ] Bind the API to `127.0.0.1:8000` in `docker-compose.prod.yml` once Nginx is confirmed to proxy to `127.0.0.1` (Docker bypasses ufw).
 - [ ] Phase 2 dependency upgrades (latest FastAPI etc.); frontend dead code cleanup and moving direct `api` calls into `services/`; HomePage inline `<style>` to Tailwind.
 
+
+## Questions and follow-ups from the Dec 18 security/cleanup pass (PR 65)
+Open questions for the owner (the items above already cover per-IP login limits, single-use WebSocket tickets and the `127.0.0.1` port binding):
+- [ ] **Port 8000 binding (decide):** do it now? Server step first: switch Nginx `proxy_pass` from `http://localhost:8000` to `http://127.0.0.1:8000`, then change `docker-compose.prod.yml` to `127.0.0.1:8000:8000`. The EC2 security group already blocks 8000, so this is defence in depth.
+- [ ] **Per-IP login limit (decide):** worth doing? The login limit is per email only (10 per 15 min), so one IP can try a few passwords on many accounts.
+- [ ] **Access tokens after a password reset (decide):** they stay valid for up to 1 hour after a reset. Accept that, or check `pwh` in `get_current_user` (no extra DB query)?
+- [ ] **Remove the legacy refresh-token branch after 2027-01-20:** `account_service.refresh_token_allowed` has a `pwh is None` branch backed by the Redis `pw_reset:{user_id}` marker. Drop it once every pre-binding refresh token has expired (30 days after the PR 65 deploy).
+
+Doubts and smaller follow-ups:
+- [ ] Try the email links on prod after the PR 65 deploy: a verify link clicked twice should show "Already verified", and a password reset should log other devices out.
+- [ ] Close any Dependabot PR that still bumps the removed `gsap`, `@gsap/react` or `@types/dompurify`.
+- [ ] Strict Content-Security-Policy on Vercel (`script-src 'self'`) to limit the damage an XSS could do with tokens in localStorage. Start in report-only mode.
+- [ ] Production config: drop localhost from the `ALLOWED_ORIGINS` defaults in the prod `.env`; consider `docs_url=None` outside development.
+- [ ] Rate-limit `POST /api/courses/` and share-link creation (DB spam; low impact).
+- [ ] Key the password fingerprint (`pwh`) with HMAC. This invalidates outstanding reset and verify links, so ship it in a quiet window.
+- [ ] Validate avatar URLs already stored (the new http(s) check only covers new writes).
+- [ ] `utils/logger.py` reads `LOG_FORMAT`/`LOG_LEVEL` with `os.getenv`; move them into `Settings` (behaviour change: values in `.env` would then apply).
+- [ ] About 100 inline styles remain (mostly `LeetcodeHeatmap.tsx`, `Navbar.tsx`); move them to Tailwind with a visual check.
+- [ ] `CoursePage.tsx` opens its WebSocket directly; move that into a service or hook.
+- [ ] `requests`, `python-dotenv` and `google-auth` aren't imported directly; check with pip-audit/Trivy before removing any of them.
+- [ ] Tests share one SQLite `test.db`, so parallel runs collide; use a per-process DB file.
