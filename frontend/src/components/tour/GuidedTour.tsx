@@ -151,7 +151,7 @@ export default function GuidedTour() {
     setSteps(found);
     setIndex(0);
     return () => {
-      returnFocusRef.current?.focus?.();
+      returnFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [isOpen, finish]);
 
@@ -194,7 +194,7 @@ export default function GuidedTour() {
   }, [step, viewport.vw]);
 
   useEffect(() => {
-    if (step) nextRef.current?.focus();
+    if (step) nextRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   const last = index === steps.length - 1;

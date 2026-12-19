@@ -6,6 +6,7 @@ import { useUIStore } from "../store/uiStore";
 import { AGENT_LINGER_MS, useAgentStore } from "../store/agentStore";
 import { TOUR_STORAGE_KEY } from "../utils/tourStorage";
 import { ls } from "../utils/localStorage";
+import homePageSource from "../pages/HomePage.tsx?raw";
 
 /** Stand-ins for the elements the tour points at; jsdom gives them a real-looking box. */
 function Targets({ skip = [] as string[] }) {
@@ -152,5 +153,41 @@ describe("GuidedTour", () => {
     renderTour(["hero-actions"]);
     act(() => useUIStore.getState().startTour());
     expect(screen.getByRole("dialog")).toHaveTextContent("Step 1/5");
+  });
+
+  it("focuses the tip button and restores focus without scrolling", () => {
+    render(
+      <>
+        <button type="button">Trigger</button>
+        <Targets />
+        <GuidedTour />
+      </>
+    );
+    const trigger = screen.getByRole("button", { name: "Trigger" });
+    trigger.focus();
+
+    const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      act(() => useUIStore.getState().startTour());
+      focusSpy.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      const nextBtn = screen.getByRole("button", { name: "Next" });
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+      expect(focusSpy.mock.instances[0]).toBe(nextBtn);
+
+      focusSpy.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+      expect(focusSpy.mock.instances[0]).toBe(trigger);
+    } finally {
+      focusSpy.mockRestore();
+    }
+  });
+
+  it("keeps .hp2-hero from becoming a scroll container for scrollIntoView", () => {
+    const heroRule = homePageSource.match(/\.hp2-hero\{[^}]*\}/)?.[0];
+    expect(heroRule).toBeDefined();
+    expect(heroRule).toContain("overflow:clip");
+    expect(heroRule).not.toContain("overflow:hidden");
   });
 });
