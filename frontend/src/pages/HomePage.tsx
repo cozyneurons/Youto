@@ -168,7 +168,7 @@ export default function HomePage() {
         .hp2-card{border:var(--border);border-radius:22px;background:var(--white);box-shadow:var(--shadow);}
         .hp2-eyebrow{margin:0 0 10px;font-family:"DM Mono",monospace;font-size:.76rem;font-weight:500;letter-spacing:.08em;line-height:1.4;text-transform:uppercase;}
         /* hero */
-        .hp2-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr);min-height:510px;overflow:hidden;background:#FAF6EA;}
+        .hp2-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr);min-height:510px;overflow:clip;background:#FAF6EA;}
         .hp2-hero::before{position:absolute;right:-130px;bottom:-100px;width:280px;height:280px;border:var(--border);border-radius:50%;background:var(--pink);content:"";z-index:3;}
         .hp2-hero-copy{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;padding:clamp(32px,6vw,80px);}
         .hp2-hero-copy h1{max-width:760px;margin:0;font-size:clamp(2.4rem,4.5vw,4.8rem);font-weight:700;letter-spacing:-.055em;line-height:.95;}
