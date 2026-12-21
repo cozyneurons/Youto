@@ -55,7 +55,7 @@ services:
 
   # ── Frontend (dev) ────────────────────────────────────────────────────────
   frontend:
-    image: node:20-alpine
+    image: node:26-alpine
     container_name: youto-frontend
     working_dir: /app
     ports:
